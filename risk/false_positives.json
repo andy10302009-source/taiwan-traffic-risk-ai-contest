@@ -1,0 +1,62 @@
+{
+  "n_top10_with_y114_zero": 6,
+  "threshold": "EB top 5%",
+  "examples": [
+    {
+      "segment_id": "IX00810",
+      "name": "路口_IX00810",
+      "road_class": "交叉口",
+      "y_train": 23.0,
+      "y_114": 0.0,
+      "eb": 18.4469,
+      "resid": -18.4469
+    },
+    {
+      "segment_id": "IX00723",
+      "name": "路口_IX00723",
+      "road_class": "交叉口",
+      "y_train": 12.0,
+      "y_114": 0.0,
+      "eb": 9.8191,
+      "resid": -9.8191
+    },
+    {
+      "segment_id": "S005005",
+      "name": "中正南路",
+      "road_class": "主要幹道",
+      "y_train": 10.0,
+      "y_114": 0.0,
+      "eb": 9.3366,
+      "resid": -9.3366
+    },
+    {
+      "segment_id": "S001414",
+      "name": "大橋三街",
+      "road_class": "巷道／住區",
+      "y_train": 10.0,
+      "y_114": 0.0,
+      "eb": 8.8971,
+      "resid": -8.8971
+    },
+    {
+      "segment_id": "S001559",
+      "name": "復興路",
+      "road_class": "主要幹道",
+      "y_train": 9.0,
+      "y_114": 0.0,
+      "eb": 7.9368,
+      "resid": -7.9368
+    },
+    {
+      "segment_id": "IX00975",
+      "name": "路口_IX00975",
+      "road_class": "交叉口",
+      "y_train": 9.0,
+      "y_114": 0.0,
+      "eb": 7.4555,
+      "resid": -7.4555
+    }
+  ],
+  "note": "EB 前 5% 且 114=0 的單元數；HSM 網路篩選亦有假陽性，需現場複核而非自動施工。",
+  "source": "live_recompute"
+}

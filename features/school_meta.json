@@ -1,0 +1,6 @@
+{
+  "segments_geojson": "features\\segments.geojson",
+  "n_schools": 10,
+  "buffer_m": 150,
+  "near_school_positive": 191
+}

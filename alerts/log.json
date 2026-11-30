@@ -1,0 +1,143 @@
+[
+  {
+    "time": "2026-11-30 18:35:15",
+    "ts": "2026-11-30T18:35:15+08:00",
+    "level": "中",
+    "severity": "中等",
+    "note": "自動通報｜播到事故當下（約第 4 秒）｜中等／風險中",
+    "place": "台中烏日・中山路二段／三民街口",
+    "source": "yolo_ann_auto",
+    "detail": {
+      "n_person": 1,
+      "n_car": 2,
+      "n_motorcycle": 2,
+      "n_conflicts": 2,
+      "score": 6,
+      "level": "中"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=eL5HK4Vzhuk",
+    "rtsp": "",
+    "status": "模擬自動通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-30 17:31:29",
+    "ts": "2026-11-30T17:31:29+08:00",
+    "level": "中",
+    "severity": "中等",
+    "note": "自動通報｜播到事故當下（約第 10 秒）｜中等／風險中",
+    "place": "台中烏日・中山路二段／三民街口",
+    "source": "yolo_ann_auto",
+    "detail": {
+      "n_person": 1,
+      "n_car": 2,
+      "n_motorcycle": 2,
+      "n_conflicts": 2,
+      "score": 6,
+      "level": "中"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=eL5HK4Vzhuk",
+    "rtsp": "",
+    "status": "模擬自動通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-30 17:27:41",
+    "ts": "2026-11-30T17:27:41+08:00",
+    "level": "中",
+    "severity": "中等",
+    "note": "自動通報｜播到事故當下（約第 10 秒）｜中等／風險中",
+    "place": "台中烏日・中山路二段／三民街口",
+    "source": "yolo_ann_auto",
+    "detail": {
+      "n_person": 1,
+      "n_car": 2,
+      "n_motorcycle": 2,
+      "n_conflicts": 2,
+      "score": 6,
+      "level": "中"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=eL5HK4Vzhuk",
+    "rtsp": "",
+    "status": "模擬自動通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-30 17:24:17",
+    "ts": "2026-11-30T17:24:17+08:00",
+    "level": "中",
+    "severity": "中等",
+    "note": "自動通報｜播到事故當下（約第 10 秒）｜中等／風險中",
+    "place": "台中烏日・中山路二段／三民街口",
+    "source": "yolo_ann_auto",
+    "detail": {
+      "n_person": 1,
+      "n_car": 2,
+      "n_motorcycle": 2,
+      "n_conflicts": 2,
+      "score": 6,
+      "level": "中"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=eL5HK4Vzhuk",
+    "rtsp": "",
+    "status": "模擬自動通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-30 17:23:10",
+    "ts": "2026-11-30T17:23:10+08:00",
+    "level": "高",
+    "severity": "嚴重",
+    "note": "自動通報｜播到事故當下（約第 25 秒）｜嚴重／風險高",
+    "place": "台中北屯・南興三路／順興街口",
+    "source": "yolo_ann_auto",
+    "detail": {
+      "n_person": 2,
+      "n_car": 1,
+      "n_motorcycle": 2,
+      "n_conflicts": 4,
+      "score": 14,
+      "level": "高"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=rWdVBVlCPV8",
+    "rtsp": "",
+    "status": "模擬自動通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-29 23:03:38",
+    "ts": "2026-11-29T23:03:38+08:00",
+    "level": "中",
+    "severity": "中等",
+    "note": "模擬通報（中等／風險中）｜新北三重・重新路五段／中興南街口",
+    "place": "新北三重・重新路五段／中興南街口",
+    "source": "youtube",
+    "detail": {
+      "n_person": 1,
+      "n_car": 2,
+      "n_motorcycle": 2,
+      "n_conflicts": 2,
+      "score": 6,
+      "level": "中"
+    },
+    "youtube_url": "https://www.youtube.com/watch?v=39IfsRuFr8w",
+    "rtsp": "",
+    "status": "模擬通報",
+    "channel": "alerts/log.json",
+    "real_110": false
+  },
+  {
+    "time": "2026-11-28 23:22:15",
+    "level": "中",
+    "note": "loop tick test",
+    "place": "demo",
+    "source": "youtube",
+    "channel": "alerts/log.json",
+    "real_110": false
+  }
+]

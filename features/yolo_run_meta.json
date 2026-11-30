@@ -1,0 +1,16 @@
+{
+  "model": "yolov8n",
+  "classes": [
+    "person",
+    "car",
+    "motorcycle"
+  ],
+  "stage": "A_pretrained",
+  "n_sources": 2,
+  "annotated_dir": "features\\yolo_annotated",
+  "annotated_files": [
+    "features\\yolo_annotated\\S003471_demo_bus_ann.jpg",
+    "features\\yolo_annotated\\IX00043_demo_zhongshan_ann.jpg"
+  ],
+  "output": "features\\video_features.csv"
+}

@@ -1,0 +1,24 @@
+{
+  "nb_vs_y114": {
+    "MAE": 1.9959,
+    "RMSE": 2.5685,
+    "poisson_deviance": 3.6102
+  },
+  "lgbm_vs_y114": {
+    "MAE": 1.2444,
+    "RMSE": 2.8344,
+    "poisson_deviance": 2.0878
+  },
+  "eb_vs_y114": {
+    "MAE": 1.2346,
+    "RMSE": 2.3534,
+    "poisson_deviance": 1.6995
+  },
+  "note": "計數資料不以 R² 為主；報告 MAE／RMSE／Poisson deviance／Capture。",
+  "zero_inflation_note": "大量路段 y_train=0；未做 ZINB，列為限制。",
+  "length_note": "length_m 為 exposure／分母，非因果「路長所以危險」。長路段可能累積更多事故，r=EB/L 仍無法完全排除交通量差異。",
+  "sort_policy": "LGBM 在 114 MAE 略優，仍以較穩定的 NB＋EB 為主排序（對照保留）",
+  "eb_definition": "EB 是估計的期望事故件數，用來降低小樣本波動；不是發生事故的機率，也不是「修正錯誤」。",
+  "time_validation": "特徵與排序僅用 112–113；114 只用於 Capture／驗證（非隨機切分）。",
+  "no_leakage": "訓練特徵不含 114 年事故型態占比。"
+}

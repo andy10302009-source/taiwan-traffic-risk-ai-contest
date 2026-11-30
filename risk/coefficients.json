@@ -1,0 +1,130 @@
+{
+  "coefficients": [
+    {
+      "feature": "is_intersection_unit",
+      "coef_standardized": 0.0375,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_intersection",
+      "coef_standardized": 0.0333,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "speed_median",
+      "coef_standardized": 0.0289,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_motorcycle",
+      "coef_standardized": 0.0275,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "degree_proxy",
+      "coef_standardized": 0.0213,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_car",
+      "coef_standardized": 0.0183,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "ix_density_per_km",
+      "coef_standardized": -0.0099,
+      "direction": "負相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_night",
+      "coef_standardized": 0.008,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_rain",
+      "coef_standardized": 0.006,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "ped_phase",
+      "coef_standardized": -0.0045,
+      "direction": "負相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_no_signal",
+      "coef_standardized": 0.0041,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_pedestrian",
+      "coef_standardized": 0.004,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "oneway",
+      "coef_standardized": -0.0035,
+      "direction": "負相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "bearing",
+      "coef_standardized": 0.0012,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "near_school",
+      "coef_standardized": 0.0011,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    },
+    {
+      "feature": "pct_poor_sight",
+      "coef_standardized": 0.0008,
+      "direction": "正相關",
+      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+    }
+  ],
+  "night_plus_10pp": {
+    "feature": "pct_night",
+    "delta_pp": 10,
+    "expected_rate_ratio": 1.007,
+    "note": "模擬：夜間占比+10個百分點時，依係數粗估期望事故率倍率；非保證。"
+  },
+  "metrics": {
+    "nb_vs_y114": {
+      "MAE": 1.9959,
+      "RMSE": 2.5685,
+      "poisson_deviance": 3.6102
+    },
+    "lgbm_vs_y114": {
+      "MAE": 1.2444,
+      "RMSE": 2.8344,
+      "poisson_deviance": 2.0878
+    },
+    "eb_vs_y114": {
+      "MAE": 1.2346,
+      "RMSE": 2.3534,
+      "poisson_deviance": 1.6995
+    },
+    "note": "計數資料不以 R² 為主；報告 MAE／RMSE／Poisson deviance／Capture。",
+    "zero_inflation_note": "大量路段 y_train=0；未做 ZINB，列為限制。",
+    "length_note": "length_m 為 exposure／分母，非因果「路長所以危險」。長路段可能累積更多事故，r=EB/L 仍無法完全排除交通量差異。",
+    "sort_policy": "LGBM 在 114 MAE 略優，仍以較穩定的 NB＋EB 為主排序（對照保留）",
+    "eb_definition": "EB 是估計的期望事故件數，用來降低小樣本波動；不是發生事故的機率，也不是「修正錯誤」。",
+    "time_validation": "特徵與排序僅用 112–113；114 只用於 Capture／驗證（非隨機切分）。",
+    "no_leakage": "訓練特徵不含 114 年事故型態占比。"
+  }
+}

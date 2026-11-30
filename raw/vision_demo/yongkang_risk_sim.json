@@ -1,0 +1,2920 @@
+{
+  "video": "raw/vision_demo/yongkang_risk_sim.mp4",
+  "fps": 8,
+  "n_frames": 85,
+  "duration_sec": 33.0,
+  "district": "示範｜台灣路口事故",
+  "place": "台中北屯・南興三路／順興街口",
+  "note": "YouTube 事故實況＋YOLO 標註；風險為代理規則，非真實判定",
+  "peak": {
+    "frame": 3,
+    "t_sec": 19.5,
+    "t_rel": 0.5,
+    "level": "高",
+    "score": 12,
+    "detail": {
+      "n_person": 1,
+      "n_car": 8,
+      "n_motorcycle": 0,
+      "n_conflicts": 1,
+      "score": 12,
+      "level": "高"
+    },
+    "has_accident_box": false,
+    "accident_sec": 25.0
+  },
+  "timeline": [
+    {
+      "frame": 0,
+      "t_sec": 19.0,
+      "t_rel": 0.0,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 1,
+      "t_sec": 19.17,
+      "t_rel": 0.17,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 2,
+      "t_sec": 19.33,
+      "t_rel": 0.33,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 3,
+      "t_sec": 19.5,
+      "t_rel": 0.5,
+      "level": "高",
+      "score": 12,
+      "detail": {
+        "n_person": 1,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 1,
+        "score": 12,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 4,
+      "t_sec": 19.67,
+      "t_rel": 0.67,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 5,
+      "t_sec": 19.83,
+      "t_rel": 0.83,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 6,
+      "t_sec": 20.0,
+      "t_rel": 1.0,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 7,
+      "t_sec": 20.17,
+      "t_rel": 1.17,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 8,
+      "t_sec": 20.33,
+      "t_rel": 1.33,
+      "level": "高",
+      "score": 11,
+      "detail": {
+        "n_person": 0,
+        "n_car": 11,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 11,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 9,
+      "t_sec": 20.5,
+      "t_rel": 1.5,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 10,
+      "t_sec": 20.67,
+      "t_rel": 1.67,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 11,
+      "t_sec": 20.83,
+      "t_rel": 1.83,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 12,
+      "t_sec": 21.0,
+      "t_rel": 2.0,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 13,
+      "t_sec": 21.17,
+      "t_rel": 2.17,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 14,
+      "t_sec": 21.33,
+      "t_rel": 2.33,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 15,
+      "t_sec": 21.5,
+      "t_rel": 2.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 16,
+      "t_sec": 21.67,
+      "t_rel": 2.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 17,
+      "t_sec": 21.83,
+      "t_rel": 2.83,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 18,
+      "t_sec": 22.0,
+      "t_rel": 3.0,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 19,
+      "t_sec": 22.17,
+      "t_rel": 3.17,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 20,
+      "t_sec": 22.33,
+      "t_rel": 3.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 21,
+      "t_sec": 22.5,
+      "t_rel": 3.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 22,
+      "t_sec": 22.67,
+      "t_rel": 3.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 1,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 23,
+      "t_sec": 22.83,
+      "t_rel": 3.83,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 2,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 24,
+      "t_sec": 23.0,
+      "t_rel": 4.0,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 3,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 25,
+      "t_sec": 23.17,
+      "t_rel": 4.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 26,
+      "t_sec": 23.33,
+      "t_rel": 4.33,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 27,
+      "t_sec": 23.5,
+      "t_rel": 4.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 1,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 28,
+      "t_sec": 23.67,
+      "t_rel": 4.67,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 29,
+      "t_sec": 23.83,
+      "t_rel": 4.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 30,
+      "t_sec": 24.0,
+      "t_rel": 5.0,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 31,
+      "t_sec": 24.17,
+      "t_rel": 5.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 32,
+      "t_sec": 24.33,
+      "t_rel": 5.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 33,
+      "t_sec": 24.5,
+      "t_rel": 5.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 34,
+      "t_sec": 24.67,
+      "t_rel": 5.67,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 35,
+      "t_sec": 24.83,
+      "t_rel": 5.83,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 36,
+      "t_sec": 25.0,
+      "t_rel": 6.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 37,
+      "t_sec": 25.17,
+      "t_rel": 6.17,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 38,
+      "t_sec": 25.33,
+      "t_rel": 6.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 39,
+      "t_sec": 25.5,
+      "t_rel": 6.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 1,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 40,
+      "t_sec": 25.67,
+      "t_rel": 6.67,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 41,
+      "t_sec": 25.83,
+      "t_rel": 6.83,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 42,
+      "t_sec": 26.0,
+      "t_rel": 7.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 43,
+      "t_sec": 26.17,
+      "t_rel": 7.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 44,
+      "t_sec": 26.33,
+      "t_rel": 7.33,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 1,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 45,
+      "t_sec": 26.5,
+      "t_rel": 7.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 46,
+      "t_sec": 26.67,
+      "t_rel": 7.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 47,
+      "t_sec": 26.83,
+      "t_rel": 7.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 48,
+      "t_sec": 27.0,
+      "t_rel": 8.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 49,
+      "t_sec": 27.17,
+      "t_rel": 8.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 50,
+      "t_sec": 27.33,
+      "t_rel": 8.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 51,
+      "t_sec": 27.5,
+      "t_rel": 8.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 52,
+      "t_sec": 27.67,
+      "t_rel": 8.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 53,
+      "t_sec": 27.83,
+      "t_rel": 8.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 54,
+      "t_sec": 28.0,
+      "t_rel": 9.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 55,
+      "t_sec": 28.17,
+      "t_rel": 9.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 56,
+      "t_sec": 28.33,
+      "t_rel": 9.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 57,
+      "t_sec": 28.5,
+      "t_rel": 9.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 58,
+      "t_sec": 28.67,
+      "t_rel": 9.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 59,
+      "t_sec": 28.83,
+      "t_rel": 9.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 60,
+      "t_sec": 29.0,
+      "t_rel": 10.0,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 61,
+      "t_sec": 29.17,
+      "t_rel": 10.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 62,
+      "t_sec": 29.33,
+      "t_rel": 10.33,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 63,
+      "t_sec": 29.5,
+      "t_rel": 10.5,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 64,
+      "t_sec": 29.67,
+      "t_rel": 10.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 65,
+      "t_sec": 29.83,
+      "t_rel": 10.83,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 66,
+      "t_sec": 30.0,
+      "t_rel": 11.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 67,
+      "t_sec": 30.17,
+      "t_rel": 11.17,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 68,
+      "t_sec": 30.33,
+      "t_rel": 11.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 69,
+      "t_sec": 30.5,
+      "t_rel": 11.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 70,
+      "t_sec": 30.67,
+      "t_rel": 11.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 71,
+      "t_sec": 30.83,
+      "t_rel": 11.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 72,
+      "t_sec": 31.0,
+      "t_rel": 12.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 73,
+      "t_sec": 31.17,
+      "t_rel": 12.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 74,
+      "t_sec": 31.33,
+      "t_rel": 12.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 75,
+      "t_sec": 31.5,
+      "t_rel": 12.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 76,
+      "t_sec": 31.67,
+      "t_rel": 12.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 77,
+      "t_sec": 31.83,
+      "t_rel": 12.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 78,
+      "t_sec": 32.0,
+      "t_rel": 13.0,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 79,
+      "t_sec": 32.17,
+      "t_rel": 13.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 80,
+      "t_sec": 32.33,
+      "t_rel": 13.33,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 81,
+      "t_sec": 32.5,
+      "t_rel": 13.5,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 1,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 82,
+      "t_sec": 32.67,
+      "t_rel": 13.67,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 83,
+      "t_sec": 32.83,
+      "t_rel": 13.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 84,
+      "t_sec": 33.0,
+      "t_rel": 14.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    }
+  ],
+  "frames": [
+    {
+      "frame": 0,
+      "t_sec": 19.0,
+      "t_rel": 0.0,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 1,
+      "t_sec": 19.17,
+      "t_rel": 0.17,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 2,
+      "t_sec": 19.33,
+      "t_rel": 0.33,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 3,
+      "t_sec": 19.5,
+      "t_rel": 0.5,
+      "level": "高",
+      "score": 12,
+      "detail": {
+        "n_person": 1,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 1,
+        "score": 12,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 4,
+      "t_sec": 19.67,
+      "t_rel": 0.67,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 5,
+      "t_sec": 19.83,
+      "t_rel": 0.83,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 6,
+      "t_sec": 20.0,
+      "t_rel": 1.0,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 7,
+      "t_sec": 20.17,
+      "t_rel": 1.17,
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 0,
+        "n_car": 9,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 8,
+      "t_sec": 20.33,
+      "t_rel": 1.33,
+      "level": "高",
+      "score": 11,
+      "detail": {
+        "n_person": 0,
+        "n_car": 11,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 11,
+        "level": "高"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 9,
+      "t_sec": 20.5,
+      "t_rel": 1.5,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 10,
+      "t_sec": 20.67,
+      "t_rel": 1.67,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 11,
+      "t_sec": 20.83,
+      "t_rel": 1.83,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 12,
+      "t_sec": 21.0,
+      "t_rel": 2.0,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 13,
+      "t_sec": 21.17,
+      "t_rel": 2.17,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 0,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 14,
+      "t_sec": 21.33,
+      "t_rel": 2.33,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 15,
+      "t_sec": 21.5,
+      "t_rel": 2.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 16,
+      "t_sec": 21.67,
+      "t_rel": 2.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 17,
+      "t_sec": 21.83,
+      "t_rel": 2.83,
+      "level": "中",
+      "score": 7,
+      "detail": {
+        "n_person": 0,
+        "n_car": 7,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 7,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 18,
+      "t_sec": 22.0,
+      "t_rel": 3.0,
+      "level": "中",
+      "score": 6,
+      "detail": {
+        "n_person": 0,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 6,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 19,
+      "t_sec": 22.17,
+      "t_rel": 3.17,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 20,
+      "t_sec": 22.33,
+      "t_rel": 3.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 21,
+      "t_sec": 22.5,
+      "t_rel": 3.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 22,
+      "t_sec": 22.67,
+      "t_rel": 3.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 1,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 23,
+      "t_sec": 22.83,
+      "t_rel": 3.83,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 2,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 24,
+      "t_sec": 23.0,
+      "t_rel": 4.0,
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 3,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 8,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 25,
+      "t_sec": 23.17,
+      "t_rel": 4.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 26,
+      "t_sec": 23.33,
+      "t_rel": 4.33,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 27,
+      "t_sec": 23.5,
+      "t_rel": 4.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 1,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 28,
+      "t_sec": 23.67,
+      "t_rel": 4.67,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 29,
+      "t_sec": 23.83,
+      "t_rel": 4.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 30,
+      "t_sec": 24.0,
+      "t_rel": 5.0,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 31,
+      "t_sec": 24.17,
+      "t_rel": 5.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 32,
+      "t_sec": 24.33,
+      "t_rel": 5.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 33,
+      "t_sec": 24.5,
+      "t_rel": 5.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 34,
+      "t_sec": 24.67,
+      "t_rel": 5.67,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 35,
+      "t_sec": 24.83,
+      "t_rel": 5.83,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 36,
+      "t_sec": 25.0,
+      "t_rel": 6.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 37,
+      "t_sec": 25.17,
+      "t_rel": 6.17,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 38,
+      "t_sec": 25.33,
+      "t_rel": 6.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 39,
+      "t_sec": 25.5,
+      "t_rel": 6.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 1,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 40,
+      "t_sec": 25.67,
+      "t_rel": 6.67,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 41,
+      "t_sec": 25.83,
+      "t_rel": 6.83,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 42,
+      "t_sec": 26.0,
+      "t_rel": 7.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 43,
+      "t_sec": 26.17,
+      "t_rel": 7.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 44,
+      "t_sec": 26.33,
+      "t_rel": 7.33,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 1,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 45,
+      "t_sec": 26.5,
+      "t_rel": 7.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 46,
+      "t_sec": 26.67,
+      "t_rel": 7.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 47,
+      "t_sec": 26.83,
+      "t_rel": 7.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 48,
+      "t_sec": 27.0,
+      "t_rel": 8.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 49,
+      "t_sec": 27.17,
+      "t_rel": 8.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 50,
+      "t_sec": 27.33,
+      "t_rel": 8.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 51,
+      "t_sec": 27.5,
+      "t_rel": 8.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 52,
+      "t_sec": 27.67,
+      "t_rel": 8.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 53,
+      "t_sec": 27.83,
+      "t_rel": 8.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 54,
+      "t_sec": 28.0,
+      "t_rel": 9.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 55,
+      "t_sec": 28.17,
+      "t_rel": 9.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 56,
+      "t_sec": 28.33,
+      "t_rel": 9.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 57,
+      "t_sec": 28.5,
+      "t_rel": 9.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 58,
+      "t_sec": 28.67,
+      "t_rel": 9.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 59,
+      "t_sec": 28.83,
+      "t_rel": 9.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 60,
+      "t_sec": 29.0,
+      "t_rel": 10.0,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 61,
+      "t_sec": 29.17,
+      "t_rel": 10.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 62,
+      "t_sec": 29.33,
+      "t_rel": 10.33,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 63,
+      "t_sec": 29.5,
+      "t_rel": 10.5,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 64,
+      "t_sec": 29.67,
+      "t_rel": 10.67,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 65,
+      "t_sec": 29.83,
+      "t_rel": 10.83,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 66,
+      "t_sec": 30.0,
+      "t_rel": 11.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 67,
+      "t_sec": 30.17,
+      "t_rel": 11.17,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 68,
+      "t_sec": 30.33,
+      "t_rel": 11.33,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 69,
+      "t_sec": 30.5,
+      "t_rel": 11.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 70,
+      "t_sec": 30.67,
+      "t_rel": 11.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 71,
+      "t_sec": 30.83,
+      "t_rel": 11.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 72,
+      "t_sec": 31.0,
+      "t_rel": 12.0,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 73,
+      "t_sec": 31.17,
+      "t_rel": 12.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 74,
+      "t_sec": 31.33,
+      "t_rel": 12.33,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 75,
+      "t_sec": 31.5,
+      "t_rel": 12.5,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 76,
+      "t_sec": 31.67,
+      "t_rel": 12.67,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 77,
+      "t_sec": 31.83,
+      "t_rel": 12.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 78,
+      "t_sec": 32.0,
+      "t_rel": 13.0,
+      "level": "低",
+      "score": 1,
+      "detail": {
+        "n_person": 0,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 1,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 79,
+      "t_sec": 32.17,
+      "t_rel": 13.17,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 80,
+      "t_sec": 32.33,
+      "t_rel": 13.33,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 81,
+      "t_sec": 32.5,
+      "t_rel": 13.5,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 1,
+        "n_car": 1,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 82,
+      "t_sec": 32.67,
+      "t_rel": 13.67,
+      "level": "中",
+      "score": 4,
+      "detail": {
+        "n_person": 0,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 4,
+        "level": "中"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 83,
+      "t_sec": 32.83,
+      "t_rel": 13.83,
+      "level": "低",
+      "score": 3,
+      "detail": {
+        "n_person": 0,
+        "n_car": 3,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 3,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    },
+    {
+      "frame": 84,
+      "t_sec": 33.0,
+      "t_rel": 14.0,
+      "level": "低",
+      "score": 2,
+      "detail": {
+        "n_person": 0,
+        "n_car": 2,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 2,
+        "level": "低"
+      },
+      "has_accident_box": false,
+      "accident_sec": 25.0
+    }
+  ]
+}

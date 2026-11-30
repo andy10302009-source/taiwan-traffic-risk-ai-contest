@@ -1,0 +1,3 @@
+﻿segment_id,source,n_frames,n_person,n_car,n_motorcycle,share_person,share_car,share_motorcycle,annotated,note
+S003471,demo_bus.jpg,1,4,0,0,1.0,0.0,0.0,features\yolo_annotated\S003471_demo_bus_ann.jpg,field_or_streetview
+IX00043,demo_zhongshan.jpg,1,0,0,0,0.0,0.0,0.0,features\yolo_annotated\IX00043_demo_zhongshan_ann.jpg,demo_synthetic

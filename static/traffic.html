@@ -1,0 +1,248 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>② 車流模擬與回測｜台灣交通路口風險與改善排序系統</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/css/style.css?v=tourbtn1" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="page-nav">
+        <div class="nav-label">主版面</div>
+        <a href="/">① 事故與建設分析（主）</a>
+        <a class="active" href="/traffic">② 車流模擬與回測（延伸）</a>
+        <a href="/vision">③ 影像風險與通報（延伸）</a>
+      </div>
+      <hr class="sep" />
+      <div><h2>回測數據（112–113→114）</h2></div>
+      <details>
+        <summary>回測怎麼算</summary>
+        <ul class="muted algo-md">
+          <li>特徵／訓練：<b>112–113</b></li>
+          <li>答案 y：<b>114</b> 傷亡件數</li>
+          <li>主排序：NB＋EB，r＝EB／L</li>
+          <li>Capture@k：前 k% 抓住多少 114</li>
+          <li>本頁施工前後＝CMF 模擬，不重訓</li>
+        </ul>
+      </details>
+      <details>
+        <summary>假車流／塞車做法</summary>
+        <ul class="muted algo-md">
+          <li>流量 q ∝ (1＋r)×√路長</li>
+          <li>塞車：低速＋高流量＋高風險</li>
+          <li>時段／天氣：使用者可選，調整假車流示意倍率</li>
+          <li>流動像風：塞越嚴重越慢；施工後整體較快</li>
+          <li>施工後：EB↓、塞車明顯下降（CMF＋外溢紓解示意）</li>
+        </ul>
+      </details>
+      <section class="side-section" id="sideControls">
+        <div>
+          <h3>Capture 回測數字</h3>
+          <div id="capMetrics" class="stack" style="margin-top:0.45rem"></div>
+        </div>
+        <label class="field">預設預算方案（萬）
+          <div class="budget-range">
+            <input type="range" id="tier" min="100" max="10000" step="50" value="1000" />
+            <div class="budget-range-meta">
+              <span>100</span>
+              <strong id="tierLabel">1,000 萬</strong>
+              <span>1億</span>
+            </div>
+          </div>
+        </label>
+        <button class="btn secondary" id="btnReload" type="button">載入預算預設方案</button>
+        <div class="side-build-box">
+          <h3>已選建設摘要</h3>
+          <div class="tag-row" id="sideSelectedTags"><span class="muted">尚未選建設</span></div>
+          <p class="muted" style="margin:0.25rem 0 0;font-size:0.75rem">完整清單在主欄；點地圖也可加入。</p>
+        </div>
+      </section>
+      <section class="side-section" id="sidePlace">
+        <label class="field">關注地點
+          <select id="place"><option value="">（從地圖或建設清單點選帶入）</option></select>
+        </label>
+      </section>
+      <!-- AI 助手由 agent.js 插入 -->
+    </aside>
+
+    <main class="main">
+      <div>
+        <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
+        <p class="st-caption" id="brandSub">台南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+      </div>
+      <div>
+        <h2 class="st-header">② 車流模擬與回測（延伸 demo）</h2>
+        <p class="st-caption" id="page2Scope">臺南市永康區</p>
+      </div>
+      <div class="warn-box" id="flowSectionHint">
+        流動像風向、塞車越嚴重越慢；流量／塞車由風險、路長、速限合成。建設改善用國外 CMF。回測沿用 Capture／EB（112–113→114）。與①同一專案資料包。
+      </div>
+
+      <section class="panel">
+        <label class="field">建設地點（與側欄摘要同步）
+          <input type="search" id="buildSearch" class="place-search" placeholder="搜尋建設清單路名…" autocomplete="off" />
+          <select id="buildPlaces" multiple size="8" class="multi"></select>
+        </label>
+        <p class="muted" style="margin:0.25rem 0 0">點選加入建設（可連續點、不必 Ctrl）；再點同地點取消。黃標 × 也可取消。</p>
+        <div class="tag-row" id="selectedTags"></div>
+        <div class="metric-row" id="flowMetrics" style="margin-top:0.75rem"></div>
+      </section>
+
+      <section class="panel">
+        <p class="muted" style="font-weight:650;margin-bottom:0.25rem">地圖切換</p>
+        <div class="radio-row" id="flowViewRadios">
+          <label class="active"><input type="radio" name="flowView" value="before" checked /> <span>施工前假車流</span></label>
+          <label><input type="radio" name="flowView" value="after" /> <span>施工後假車流</span></label>
+          <label><input type="radio" name="flowView" value="duo" /> <span>前後並陳</span></label>
+        </div>
+        <select id="flowView" class="hidden">
+          <option value="before" selected>施工前假車流</option>
+          <option value="after">施工後假車流</option>
+          <option value="duo">前後並陳</option>
+        </select>
+        <h3 class="st-subheader" id="flowMapTitle">施工前假車流｜塞車調速・慢速風向</h3>
+        <div class="flow-scenario" id="flowScenarioBox">
+          <label class="field">車流時段
+            <select id="flowTime">
+              <option value="peak_am">尖峰上班（07–09）</option>
+              <option value="day" selected>日間平峰（10–15）</option>
+              <option value="peak_pm">尖峰下班（17–19）</option>
+              <option value="night">夜間（22–05）</option>
+              <option value="weekend">週末午後</option>
+            </select>
+          </label>
+          <label class="field">天氣情況
+            <select id="flowWeather">
+              <option value="clear" selected>晴</option>
+              <option value="cloudy">陰</option>
+              <option value="rain_light">小雨</option>
+              <option value="rain_heavy">大雨</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted" id="flowScenarioHint">目前情境：日間平峰｜晴｜只標有事故的點並連線流動；點點可加入建設。</p>
+        <div id="flowMaps" class="flow-maps" style="margin-top:0.55rem">
+          <div class="map-card" id="beforeCard">
+            <div class="map-label"><strong>施工前｜假車流</strong><span class="chip">示意</span></div>
+            <div class="map-stage">
+              <div id="mapBefore" class="map-box lg"></div>
+              <div class="map-info-overlay detail-body" id="roadCardBefore" style="display:none" hidden></div>
+            </div>
+          </div>
+          <div class="map-card" id="afterCard" style="display:none">
+            <div class="map-label"><strong>施工後｜紓解示意</strong><span class="chip green">CMF</span></div>
+            <div class="map-stage">
+              <div id="mapAfter" class="map-box lg"></div>
+              <div class="map-info-overlay detail-body" id="roadCardAfter" style="display:none" hidden></div>
+            </div>
+          </div>
+        </div>
+        <section class="panel" id="flowSitePanel" style="margin-top:0.75rem;padding:0.85rem 1rem">
+          <h3 class="st-subheader" style="margin:0 0 0.35rem">選取道路・完整說明</h3>
+          <p class="muted" id="flowSiteHint" style="margin:0 0 0.55rem">點地圖會放大到該道路；圖上＝各項重點摘要，此區＝完整施工建議／塞車／成效說明。</p>
+          <div id="flowSiteDetail" class="detail-body muted">尚未選取地點。</div>
+        </section>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">本次施工模擬・改動摘要</h3>
+        <p class="muted" id="changedHint">選定建設並切到「施工後假車流」後，逐案說明施工後是否有效（依 EB／塞車示意）。</p>
+        <div class="table-wrap">
+          <table class="data" id="changedTable">
+            <thead>
+              <tr>
+                <th>道路</th><th>工法</th><th>具體計畫／原因</th><th>塞車前</th><th>塞車後</th><th>EB前</th><th>EB後</th><th>是否有效</th><th>判定說明</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">模型回測數字（既有產出，不重訓）</h3>
+        <p class="muted">建設改善＝CMF 模擬；回測＝112–113→114 時間驗證。</p>
+        <div class="metric-row" id="midCapture" style="margin-top:0.55rem"></div>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader" id="proveTitle">回測證明｜112–113 預測 × 114 真實事故</h3>
+        <p class="muted" id="compare114Sum">左＝112–113 預測｜右＝114 真實</p>
+        <div class="duo" style="margin-top:0.55rem">
+          <div class="map-card">
+            <div class="map-label" id="comparePredLabel"><strong>左：112–113 預測</strong><span>對照 114</span></div>
+            <div id="mapPred" class="map-box md"></div>
+          </div>
+          <div class="map-card">
+            <div class="map-label" id="compareRealLabel"><strong>右：114 真實事故</strong><span class="chip magenta">答案年</span></div>
+            <div id="map114" class="map-box md"></div>
+          </div>
+        </div>
+        <div class="detail-body" id="compareCard" style="margin-top:0.75rem">點左或右：兩邊同步，並顯示 114 對照。</div>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">Capture 曲線</h3>
+        <p class="muted">前 k% 抓住多少 114；114 不是曲線之一。</p>
+        <div class="chart-wrap"><canvas id="capChart"></canvas></div>
+        <p class="muted" id="capNote" style="margin-top:0.6rem"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">前 10%：預測 EB vs 114 對比</h3>
+        <div class="chart-wrap"><canvas id="scatterChart"></canvas></div>
+        <p class="muted" id="scatterNote" style="margin-top:0.6rem"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">殘差圖｜114 − EB（漏網／低估）</h3>
+        <p class="muted">橫軸＝預測 EB｜縱軸＝殘差（114−EB）。<b>正殘差</b>＝模型低估（漏網風險）；負殘差＝高估。</p>
+        <div class="chart-wrap"><canvas id="residChart"></canvas></div>
+        <p class="muted" id="residNote" style="margin-top:0.6rem"></p>
+        <div class="table-wrap" style="margin-top:0.55rem;max-height:220px">
+          <table class="data" id="residUnderTable">
+            <thead>
+              <tr><th>最大低估（漏網候選）</th><th>EB</th><th>114</th><th>殘差</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">校準曲線｜分箱平均（數字準不準）</h3>
+        <p class="muted">依 EB 十分位：比較「預測平均」與「114 平均」。接近對角＝計數校準佳；只講排序時 Capture 高也可能校準偏離。</p>
+        <div class="chart-wrap"><canvas id="calibChart"></canvas></div>
+        <p class="muted" id="calibNote" style="margin-top:0.6rem"></p>
+      </section>
+
+      <section class="panel">
+        <h3 class="st-subheader">模型風險 Top 15｜預測 ↔ 真實對照</h3>
+        <div class="table-wrap">
+          <table class="data" id="top15">
+            <thead>
+              <tr>
+                <th>地點</th><th>預測 EB</th><th>r</th><th>112–113</th><th>114對比</th><th>對上</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <p class="footer-note">114 僅本頁對比｜假車流／CMF 為示意｜畫面節奏對齊 Streamlit</p>
+  <script src="/static/js/api.js?v=flow-site4"></script>
+  <script src="/static/js/map.js?v=flow-site4"></script>
+  <script src="/static/js/p2.js?v=flow-site4"></script>
+  <script src="/static/js/agent.js?v=tour123"></script>
+</body>
+</html>
+
+

@@ -1,0 +1,44 @@
+{
+  "updated_at": "2026-11-28T16:51:43.348689+00:00",
+  "actions": {
+    "vision_demo": "ok_existing",
+    "static_map": "ok_existing"
+  },
+  "code_markers": {
+    "algo_sidebar": true,
+    "backtest_sidebar": true,
+    "cong_wind": true,
+    "vision_video": true,
+    "export_csv": true
+  },
+  "inventory": {
+    "artifacts": {
+      "dedup_meta": true,
+      "quality_report": true,
+      "snap_meta": true,
+      "snap_report": true,
+      "capture": true,
+      "sensitivity": true,
+      "missed": true,
+      "false_pos": true,
+      "cards": true,
+      "budget": true,
+      "demo_map": true,
+      "vision_mp4": true,
+      "vision_meta": true,
+      "manual_說明書": true,
+      "manual_來源表": true,
+      "manual_影片腳本": true
+    },
+    "manual_pending": [
+      "submit/ 操作成片（2–3分，需人工錄製）",
+      "submit/ 切結書掃描（需人工）",
+      "raw/streetview 永康實景替換後重跑 06（可選）"
+    ]
+  },
+  "smoke": {
+    "pass": true,
+    "returncode": 0
+  },
+  "note": "可自動項已嘗試補齊；成片／切結／實景街景需人工"
+}

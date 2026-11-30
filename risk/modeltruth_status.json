@@ -1,0 +1,34 @@
+{
+  "loop": "modeltruth",
+  "interval_s": 480,
+  "tick": 76,
+  "done": [
+    "label_leak_counterfactual",
+    "crash_form_coverage_honesty",
+    "moto_crash_form_mix_honesty",
+    "reasons_crash_form_label_consistency",
+    "y_train_includes_y114_leak_audit",
+    "capture10_leak_vs_hist112_113",
+    "meta_label_leak_honesty_disclosure",
+    "meta_caption_capture_mae_leak_banner",
+    "yongkang_baseline_no_label_leak",
+    "city_run_holdout_114_from_y_train",
+    "api_ui_default_train_112_113_only",
+    "yongkang_formula_audit_ok_eb_identity",
+    "psi_definition_eb_minus_mu_honesty",
+    "psi_vs_obs_excess_capture_compare",
+    "cmf_literature_honesty_on_meta"
+  ],
+  "headline": {
+    "tick76": {
+      "n_recommend": 794,
+      "moto_treatment_share": 0.719,
+      "cmf_mean": 0.7574,
+      "p_applicable_mean": 0.6897,
+      "mean_delta_hsm": 0.8171,
+      "freeway_still_recommend": 0,
+      "note": "推薦池無缺 CMF／無快速道路誤推；機車待轉占約 72%（CMF0.75 示意非本市校正）。已掛 meta.cmf_literature_honesty。"
+    }
+  },
+  "cache": "holdout114"
+}

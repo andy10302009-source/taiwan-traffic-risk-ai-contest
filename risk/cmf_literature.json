@@ -1,0 +1,29 @@
+{
+  "updated": "2026-11-29",
+  "notes": [
+    "CMF 僅排序參考，未經臺南前後校正",
+    "型態適用時 μ_after = EB*(1-p+p*CMF)"
+  ],
+  "sources": [
+    {"key": "moto", "cmf_used": 0.75, "ref": "保守示意（機車待轉／左轉動線）。Clearinghouse 左轉保護／保護許可時相約 CMF 0.72–0.86（總事故或左轉事故，非機車專屬）；運研所待轉／分流相關衝突降幅約 58–77% 僅對照，故採 0.75 不虛抬"},
+    {"key": "signal", "cmf_used": 0.78, "ref": "介於 Clearinghouse 號誌化約 0.77–0.86 與 VDOT 0.64 之間之保守示意；依 p 套用"},
+    {"key": "ped", "cmf_used": 0.63, "ref": "行人停讓／時相概念值（偏保守）。Clearinghouse：高可視斑馬約 0.52–0.60（行人事故）；PHB/HAWK 約 0.43–0.45（行人事故，工法不同故不直接代入）"},
+    {"key": "sight", "cmf_used": 0.80, "ref": "視距淨空概念值"},
+    {"key": "HSM_EB", "ref": "HSM Part C: w=1/(1+k*Npredicted), k=1/phi"},
+    {"key": "AccHR", "ref": "Open Road Risk AccHR@k：前k%有事故單元占比，與 Capture 件數涵蓋互補"},
+    {"key": "freeway_SPF", "ref": "HSM Part C：Ch12 市區／郊區幹道 SPF 不適用全控高快速；freeway／ramp 見 Ch18（2014 supplement）。本專案已自推薦／預算池剔除快速／聯外"},
+    {"key": "urban_prediction", "ref": "網路篩選以 EB 期望事故為主（HSM Part B）；市區適用範圍另報 MAE／RMSE／Spearman（答案年 114）"},
+    {"key": "excess_PSI", "ref": "HSM Part B：Excess Expected Average Crash Frequency with EB（本專案 PSI=EB−μ）優於單純事故率；PSI>0 表示高於 SPF 預測、具改善潛力"}
+  ],
+  "data_fix_tick11": "快速／聯外自 recommend／預算剔除；市區 MAE/RMSE/Spearman 量化",
+  "data_fix_tick12": "PSI 恆等式審計；市區 r vs PSI 篩選對照＋PSI>0 占比",
+  "data_fix_tick13": "路口 length=50m 代理誠實揭露；機車 CMF 對照 Clearinghouse 左轉時相文獻",
+  "data_fix_tick14": "市區 AccHR@10/20/30（排除高快速）量化",
+  "data_fix_tick1": "pct_pedestrian 判定修復",
+  "data_fix_tick2": "pct_poor_sight 判定修復",
+  "data_fix_tick3": "lanes 依道路等級中位數填補；低估殘差揭露",
+  "data_fix_tick4": "pct_intersection 併入 bundle；高估假陽性量化",
+  "data_fix_tick5": "AccHR@k 即時指標",
+  "data_fix_tick6": "prediction_metrics.json／false_positives.json 與即時結果同步；行人 CMF 文獻補註",
+  "data_fix_tick10": "freeway／聯外獨立 SPF 限制誠實揭露（不虛抬 Capture）"
+}

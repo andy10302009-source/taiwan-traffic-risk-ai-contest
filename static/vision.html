@@ -1,0 +1,288 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>③ 影像風險與通報｜台灣交通路口風險與改善排序系統</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=tourbtn1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="page-nav">
+        <div class="nav-label">主版面</div>
+        <a href="/">① 事故與建設分析（主）</a>
+        <a href="/traffic">② 車流模擬與回測（延伸）</a>
+        <a class="active" href="/vision">③ 影像風險與通報（延伸）</a>
+      </div>
+      <hr class="sep" />
+
+      <div>
+        <h2>③ 技術說明</h2>
+        <div class="stack" style="margin-top:0.45rem">
+          <details open>
+            <summary>這頁在做什麼</summary>
+            <ul class="muted algo-md">
+              <li>把「路口畫面」變成可讀的<strong>事故風險等級</strong>（高／中／低）。</li>
+              <li>三種來源：YouTube 示範、本地模擬片、上傳圖／短影片。</li>
+              <li>可寫入<strong>模擬通報</strong>（alerts/log.json），<b>不是真的 110／CCTV</b>。</li>
+              <li>主預測仍在版面①（NB＋EB）；本頁是延伸應用 demo。</li>
+            </ul>
+          </details>
+          <details open>
+            <summary>偵測技術（YOLO）</summary>
+            <ul class="muted algo-md">
+              <li>模型：<b>YOLOv8n</b>（輕量物件偵測）。</li>
+              <li>框選類別：<b>行人</b>、<b>汽車</b>、<b>機車</b>（上傳也可含公車等）。</li>
+              <li>衝突／事故框：人與車／機 IoU 過高或中心距過近 → 粗紅框標「事故／衝突」。</li>
+              <li>輸出：標註圖＋人數／車數／衝突數＋代理分數。</li>
+            </ul>
+          </details>
+          <details>
+            <summary>風險分數怎麼算</summary>
+            <ul class="muted algo-md">
+              <li>每人／車／機框 <b>+1</b></li>
+              <li>每次人車衝突 <b>+3</b></li>
+              <li>機車≥3 → +2；人≥3 且車機≥2 → +2</li>
+              <li>映射：&lt;4 低｜4–8 中｜≥9 高</li>
+              <li>完整規則見右側「風險規則（可重現）」</li>
+            </ul>
+          </details>
+          <details>
+            <summary>事故前／中／後裁切</summary>
+            <ul class="muted algo-md">
+              <li>本地模擬片依時間軸切成三段（約 0–1.8／1.9–4.4／4.5– 秒）。</li>
+              <li>街景實圖＋YOLO 標示，對照「衝突變多＝風險升高」。</li>
+              <li>專案內<strong>無真實永康 CCTV</strong>；裁切為示意，方便評審理解流程。</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <hr class="sep" />
+
+      <div>
+        <h2>延伸應用</h2>
+        <div class="stack" style="margin-top:0.45rem">
+          <details open>
+            <summary>可接什麼</summary>
+            <ul class="muted algo-md">
+              <li><b>路口監視／RTSP</b>：欄位已預留（目前只記 log，不連線）。</li>
+              <li><b>警局／救護通報</b>：高風險自動寫入通報紀錄 → 可換成正式 API。</li>
+              <li><b>對讀版面①</b>：同一路段的 EB／原因／工法（右側「對讀主系統」）。</li>
+              <li><b>建設優先</b>：影像高風險＋歷史熱點重疊 → 提高改善排序參考。</li>
+            </ul>
+          </details>
+          <details>
+            <summary>使用情境</summary>
+            <ul class="muted algo-md">
+              <li>無號誌／視距差路口：即時監看人車衝突。</li>
+              <li>施工／活動期間：上傳短片快速估風險等級。</li>
+              <li>宣導／評審：YouTube 三級（嚴重／中等／輕微）對照說明。</li>
+              <li>值勤備查：模擬通報時間軸，演示「發現→分級→通報」。</li>
+            </ul>
+          </details>
+          <details>
+            <summary>誠信與限制</summary>
+            <ul class="muted algo-md">
+              <li>非真實事故判定；代理規則可重現，但非司法鑑定。</li>
+              <li>非主模型：不能取代版面① 的 NB＋EB 排序。</li>
+              <li>不連真實監視器／不真報案；演示用。</li>
+              <li>夜間、遮擋、解析度低時 YOLO 可能漏檢。</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <hr class="sep" />
+      <p class="muted">延伸 demo｜非真實 CCTV／110</p>
+      <p class="muted">主預測請回版面① NB＋EB</p>
+    </aside>
+    <main class="main">
+      <div>
+        <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
+        <p class="st-caption" id="brandSub">台南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+      </div>
+      <div>
+        <h2 class="st-header">③ 影像風險與通報（延伸應用）</h2>
+        <p class="st-caption">永康區｜影片模擬監視＋YOLO 人／車／機＋事故風險等級｜非真實 110</p>
+      </div>
+      <div class="warn-box">
+        本頁為延伸 demo：影片為街景＋偵測框模擬；風險等級為代理規則，不是主模型。主預測請看版面 ① NB＋EB。
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="eyebrow">Mode</div>
+          <h2>來源</h2>
+        </div>
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab active" data-mode="yt">YouTube 線上示範</button>
+          <button type="button" class="tab" data-mode="local">播放本地模擬影片</button>
+          <button type="button" class="tab" data-mode="upload">上傳畫面／短影片分析</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <details open>
+          <summary>風險規則（可重現）</summary>
+          <pre id="rulesBox" class="code-box"></pre>
+        </details>
+        <details open style="margin-top:0.75rem">
+          <summary>對讀主系統事故風險（路段卡）</summary>
+          <div id="linkedBox" class="detail-body muted">載入中…</div>
+        </details>
+        <label class="field" style="margin-top:0.75rem">RTSP 延伸（示範欄，不連線）
+          <input id="rtsp" type="text" placeholder="rtsp://…（僅寫入通報紀錄示意）" />
+        </label>
+        <p class="muted">不連真實監視器；填了也只會記在 alerts/log.json。</p>
+      </section>
+
+      <div id="modeYt">
+        <section class="panel stack">
+          <div class="panel-head">
+            <div class="eyebrow">YouTube</div>
+            <h2>路口三級示範</h2>
+            <p class="desc">嚴重→高／中等→中／輕微→低</p>
+          </div>
+          <div class="checks" style="grid-template-columns: repeat(3, 1fr);">
+            <label><input type="radio" name="sev" value="高" /> 嚴重→高</label>
+            <label><input type="radio" name="sev" value="中" checked /> 中等→中</label>
+            <label><input type="radio" name="sev" value="低" /> 輕微→低</label>
+          </div>
+          <div class="duo" id="ytPair" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0.75rem;align-items:start">
+            <div>
+              <div class="muted" style="margin-bottom:0.35rem">YouTube 原片</div>
+              <div id="ytBox" style="aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden;border:1px solid var(--line)"></div>
+              <div id="ytCaption" class="yt-caption" aria-live="polite"></div>
+            </div>
+            <div>
+              <div class="muted" style="margin-bottom:0.35rem">YOLO 影像辨識方框（標註幀／重播）</div>
+              <img id="ytAnnStill" alt="YOLO 標註" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111" />
+              <video id="ytAnnVid" controls playsinline preload="metadata" style="width:100%;margin-top:0.45rem;border-radius:10px;background:#111;border:1px solid var(--line);max-height:220px"></video>
+              <p class="muted" style="margin-top:0.35rem">YouTube 嵌入無法直接畫框；右上為事故幀、右下為標註重播（中等自 YT 第 3 秒起並全程方框）。粗紅框＝事故地點；播到事故會自動通報。</p>
+            </div>
+          </div>
+          <div id="ytMeta" class="detail-body"></div>
+          <button class="btn" id="btnAlertYt" type="button">手動模擬通報</button>
+          <p class="muted" id="alertMsgYt">播放影片，到達事故時刻即自動模擬通報（只寫 log，非真 110）</p>
+        </section>
+      </div>
+
+      <section class="panel stack" id="sharedRisk">
+        <div class="panel-head">
+          <div class="eyebrow">Risk panel</div>
+          <h2>事故風險等級</h2>
+          <p class="desc">三種模式共用（YouTube／本地／上傳）</p>
+        </div>
+        <div id="riskBadge" class="risk-badge level-mid">
+          <div class="rb-k">事故風險等級</div>
+          <div class="rb-v" id="levelBig">中</div>
+          <div class="rb-s">代理分數 <b id="scoreBig">6</b></div>
+          <div class="rb-h">低 &lt;4　｜　中 4–8　｜　高 ≥9</div>
+        </div>
+        <div class="metric-row" id="riskMetrics"></div>
+        <p class="info-box" id="riskAdvice">建議加強留意；可模擬通報警局備查。</p>
+      </section>
+
+      <div id="modeLocal" class="hidden">
+        <section class="panel stack">
+          <div class="panel-head">
+            <div class="eyebrow">Clips</div>
+            <h2>事故前／中／後｜標示與風險回報</h2>
+            <p class="desc">與「嚴重」YouTube 示範同一支事故片；約第 25 秒標事故地點，並切事故前／中／後</p>
+          </div>
+          <div class="info-box" id="clipsNote">載入裁切資訊…</div>
+          <div class="detail-body" id="riskReportBox" style="margin-top:0.5rem"></div>
+          <div class="duo" id="clipCards" style="margin-top:0.75rem;grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+          <p class="muted" style="margin-top:0.5rem">圖例：綠＝行人｜藍＝汽車｜橙＝機車｜粗紅＝事故地點（僅事故當下）</p>
+          <button class="btn" id="btnAlertClip" type="button">依「事故中」最高風險模擬通報</button>
+          <p class="muted" id="alertMsgClip">只寫 alerts/log.json，非真 110</p>
+        </section>
+        <section class="detail-grid" style="margin-top:1rem">
+          <div class="panel stack">
+            <div class="panel-head">
+              <div class="eyebrow">Local＝嚴重</div>
+              <h2>完整片（同嚴重事故 YOLO 標註）</h2>
+              <p class="desc" id="localDesc">台中北屯・南興三路／順興街口｜事故約第 25 秒</p>
+            </div>
+            <div class="duo" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0.75rem;align-items:start">
+              <div>
+                <div class="muted" style="margin-bottom:0.35rem">事故當下標註幀</div>
+                <img id="localAnnStill" alt="嚴重事故標註" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111" />
+              </div>
+              <div>
+                <div class="muted" style="margin-bottom:0.35rem">標註重播（與嚴重級相同）</div>
+                <video id="localVid" controls playsinline style="width:100%;border-radius:10px;background:#111;border:1px solid var(--line)" src="/media-yolo/yt_sev_high_ann.mp4"></video>
+              </div>
+            </div>
+            <label class="field">時間軸影格
+              <input type="range" id="frameSlider" min="0" max="0" value="0" />
+            </label>
+            <div id="frameMeta" class="detail-body muted">—</div>
+            <button class="btn secondary" id="btnAlertLocal" type="button">依目前影格模擬通報</button>
+            <p class="muted" id="alertMsgLocal">只寫 alerts/log.json</p>
+          </div>
+          <div class="panel stack">
+            <div class="panel-head">
+              <div class="eyebrow">Timeline</div>
+              <h2>風險時間軸</h2>
+            </div>
+            <div class="chart-wrap"><canvas id="tlChart"></canvas></div>
+            <div class="table-wrap" style="margin-top:0.75rem">
+              <table class="data" id="segTable">
+                <thead><tr><th>片段</th><th>等級</th><th>分數</th><th>說明</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="modeUpload" class="hidden">
+        <section class="panel stack">
+          <div class="panel-head">
+            <div class="eyebrow">Upload</div>
+            <h2>上傳畫面／短影片＋YOLO</h2>
+            <p class="desc">人／車／機偵測＋代理風險分數（延伸，非主模型）</p>
+          </div>
+          <input type="file" id="uploadFile" accept="image/*,video/*" />
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="btnAnalyze" type="button">開始分析</button>
+            <button class="btn secondary" id="btnAlertUpload" type="button" disabled>依分析結果模擬通報</button>
+          </div>
+          <p class="muted" id="uploadMsg">請選擇圖檔或短影片。</p>
+          <p class="muted" id="alertMsgUpload">只寫 alerts/log.json，非真報案／110</p>
+          <div id="uploadResult" class="detail-grid"></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="eyebrow">Alerts</div>
+          <h2>模擬通報紀錄</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="alertTable">
+            <thead>
+              <tr>
+                <th>時間</th><th>等級</th><th>地點</th><th>來源</th><th>狀態</th><th>備註</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <p class="footer-note">非真實 RTSP／110｜主作品在版面①</p>
+
+  <script src="/static/js/api.js?v=vision-mid14"></script>
+  <script src="/static/js/p3.js?v=vision-mid14"></script>
+  <script src="/static/js/agent.js?v=tour123"></script>
+</body>
+</html>
+
+

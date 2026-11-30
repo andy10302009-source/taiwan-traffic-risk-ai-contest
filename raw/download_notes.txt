@@ -1,0 +1,2 @@
+ped_phase: ok → C:\Users\Andy1\OneDrive\Documents\全國ai專題競賽\raw\tainan_ped_phase.csv
+tainan: auto downloaded 7 CSV files → C:\Users\Andy1\OneDrive\Documents\全國ai專題競賽\raw\tainan

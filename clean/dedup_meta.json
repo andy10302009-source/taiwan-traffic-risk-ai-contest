@@ -1,0 +1,22 @@
+{
+  "n_raw_all_files": 2709360,
+  "n_tainan_raw_rows": 305933,
+  "n_dedup_cases": 135444,
+  "dedup_rule": "發生日期+發生時間+事故類別+lon5+lat5",
+  "qc": {
+    "flag_missing_coord": 0,
+    "flag_lat_zero": 0,
+    "flag_outside_tainan": 18,
+    "flag_ocean_suspect": 0
+  },
+  "coord_clusters": {
+    "n_coord_clusters": 107726,
+    "n_multi_case_clusters": 8985,
+    "max_cases_same_coord5": 116,
+    "pct_cases_in_multi_clusters": 0.27088594509178443
+  },
+  "a1_cases": 512,
+  "a2_cases": 134932,
+  "locked_district": "永康區",
+  "script": "notebooks/01_dedup_tainan.py"
+}

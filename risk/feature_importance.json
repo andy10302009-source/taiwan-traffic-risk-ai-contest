@@ -1,0 +1,78 @@
+{
+  "method": "lightgbm_gain",
+  "n_units": 7102,
+  "features": [
+    {
+      "name": "pct_motorcycle",
+      "importance": 1370.0
+    },
+    {
+      "name": "pct_car",
+      "importance": 1237.0
+    },
+    {
+      "name": "pct_rain",
+      "importance": 550.0
+    },
+    {
+      "name": "pct_no_signal",
+      "importance": 538.0
+    },
+    {
+      "name": "pct_intersection",
+      "importance": 514.0
+    },
+    {
+      "name": "pct_night",
+      "importance": 504.0
+    },
+    {
+      "name": "bearing",
+      "importance": 401.0
+    },
+    {
+      "name": "speed_median",
+      "importance": 318.0
+    },
+    {
+      "name": "degree_proxy",
+      "importance": 268.0
+    },
+    {
+      "name": "ix_density_per_km",
+      "importance": 171.0
+    },
+    {
+      "name": "oneway",
+      "importance": 69.0
+    },
+    {
+      "name": "is_intersection_unit",
+      "importance": 31.0
+    },
+    {
+      "name": "ped_phase",
+      "importance": 24.0
+    },
+    {
+      "name": "near_school",
+      "importance": 5.0
+    },
+    {
+      "name": "pct_pedestrian",
+      "importance": 0.0
+    },
+    {
+      "name": "pct_poor_sight",
+      "importance": 0.0
+    }
+  ],
+  "top5": [
+    "pct_motorcycle",
+    "pct_car",
+    "pct_rain",
+    "pct_no_signal",
+    "pct_intersection"
+  ],
+  "note": "以全體單元計算；只表示模型重視什麼（相關），不能說「夜間導致事故」。"
+}

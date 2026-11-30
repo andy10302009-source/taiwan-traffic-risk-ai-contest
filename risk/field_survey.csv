@@ -1,0 +1,7 @@
+﻿segment_id,name,role,ped_green_sec,veh_green_sec,corner_sight_grade,survey_date,status,note
+S003471,西勢路,missed,18,45,2,2026-03-demo,demo_filled,號誌秒數僅示範路口碼表；非官方開放資料
+IX00043,路口_IX00043,top_risk,,,,,pending_field,號誌秒數僅示範路口碼表；非官方開放資料
+IX00009,路口_IX00009,top_risk,,,,,pending_field,號誌秒數僅示範路口碼表；非官方開放資料
+IX00157,路口_IX00157,top_risk,,,,,pending_field,號誌秒數僅示範路口碼表；非官方開放資料
+IX00805,路口_IX00805,top_risk,,,,,pending_field,號誌秒數僅示範路口碼表；非官方開放資料
+IX00841,路口_IX00841,top_risk,,,,,pending_field,號誌秒數僅示範路口碼表；非官方開放資料

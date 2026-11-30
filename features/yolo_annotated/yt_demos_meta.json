@@ -1,0 +1,78 @@
+{
+  "高": {
+    "key": "sev_high",
+    "video_id": "rWdVBVlCPV8",
+    "accident_sec": 25.0,
+    "annotated_image": "/media-yolo/yt_sev_high_still.jpg",
+    "annotated_video": "/media-yolo/yt_sev_high_ann.mp4",
+    "peak": {
+      "frame": 39,
+      "t_sec": 25.5,
+      "t_rel": 6.5,
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 1,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      },
+      "has_accident_box": true,
+      "accident_sec": 25.0
+    }
+  },
+  "中": {
+    "key": "sev_mid",
+    "video_id": "eL5HK4Vzhuk",
+    "accident_sec": 4.0,
+    "clip_start_sec": 3.0,
+    "pad_before": 1.0,
+    "mark_window": 2.5,
+    "accident_rel_sec": 1.0,
+    "annotated_image": "/media-yolo/yt_sev_mid_still.jpg",
+    "annotated_video": "/media-yolo/yt_sev_mid_ann.mp4",
+    "peak": {
+      "frame": 8,
+      "t_sec": 4.0,
+      "t_rel": 1.0,
+      "level": "高",
+      "score": 12,
+      "detail": {
+        "n_person": 1,
+        "n_car": 4,
+        "n_motorcycle": 1,
+        "n_conflicts": 2,
+        "score": 12,
+        "level": "高"
+      },
+      "has_accident_box": true,
+      "accident_sec": 4.0
+    }
+  },
+  "低": {
+    "key": "sev_low",
+    "video_id": "aXnCRkBFiBs",
+    "accident_sec": 6.0,
+    "annotated_image": "/media-yolo/yt_sev_low_still.jpg",
+    "annotated_video": "/media-yolo/yt_sev_low_ann.mp4",
+    "peak": {
+      "frame": 36,
+      "t_sec": 6.0,
+      "t_rel": 6.0,
+      "level": "高",
+      "score": 21,
+      "detail": {
+        "n_person": 7,
+        "n_car": 6,
+        "n_motorcycle": 0,
+        "n_conflicts": 2,
+        "score": 21,
+        "level": "高"
+      },
+      "has_accident_box": true,
+      "accident_sec": 6.0
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "has_real_cctv": false,
+  "source_note": "嚴重事故約原片第 25 秒；僅事故當下標紅框（不沿途標示）。事故前／中／後依此時刻裁切。非真實永康 CCTV、非真 110。",
+  "place": "台中北屯・南興三路／順興街口（示範）",
+  "sim_video": "/media/yongkang_risk_sim.mp4",
+  "accident_peak_sec": 25.0,
+  "clips": {
+    "before": {
+      "key": "before",
+      "label": "事故前",
+      "t0": 0.0,
+      "t1": 4.8,
+      "t0_src": 19.0,
+      "t1_src": 23.8,
+      "video": "/media/clip_before.mp4",
+      "still": "/media-yolo/clip_before_still.jpg",
+      "best": {
+        "level": "中",
+        "score": 8,
+        "detail": {
+          "n_person": 1,
+          "n_car": 8,
+          "n_motorcycle": 0,
+          "n_conflicts": 1,
+          "score": 8,
+          "level": "中"
+        }
+      },
+      "advice": "建議加強監看；可模擬通報備查。"
+    },
+    "accident": {
+      "key": "accident",
+      "label": "事故中",
+      "t0": 4.8,
+      "t1": 7.5,
+      "t0_src": 23.8,
+      "t1_src": 26.5,
+      "video": "/media/clip_accident.mp4",
+      "still": "/media-yolo/clip_accident_still.jpg",
+      "best": {
+        "level": "高",
+        "score": 9,
+        "detail": {
+          "n_person": 1,
+          "n_car": 4,
+          "n_motorcycle": 0,
+          "n_conflicts": 0,
+          "score": 9,
+          "level": "高"
+        }
+      },
+      "advice": "建議立即模擬通報警局／救援（僅寫入 log，非真 110）。"
+    },
+    "after": {
+      "key": "after",
+      "label": "事故後",
+      "t0": 7.5,
+      "t1": 14.0,
+      "t0_src": 26.5,
+      "t1_src": 33.0,
+      "video": "/media/clip_after.mp4",
+      "still": "/media-yolo/clip_after_still.jpg",
+      "best": {
+        "level": "中",
+        "score": 5,
+        "detail": {
+          "n_person": 0,
+          "n_car": 5,
+          "n_motorcycle": 0,
+          "n_conflicts": 0,
+          "score": 5,
+          "level": "中"
+        }
+      },
+      "advice": "建議加強監看；可模擬通報備查。"
+    }
+  },
+  "legend": {
+    "行人": "綠框",
+    "汽車": "藍框",
+    "機車": "橙框",
+    "事故地點": "粗紅框"
+  },
+  "risk_report": {
+    "summary": "事故前 中（8）→ 事故中 高（9，衝突 0）→ 事故後 中（5）。",
+    "before": {
+      "level": "中",
+      "score": 8,
+      "detail": {
+        "n_person": 1,
+        "n_car": 8,
+        "n_motorcycle": 0,
+        "n_conflicts": 1,
+        "score": 8,
+        "level": "中"
+      }
+    },
+    "accident": {
+      "level": "高",
+      "score": 9,
+      "detail": {
+        "n_person": 1,
+        "n_car": 4,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 9,
+        "level": "高"
+      }
+    },
+    "after": {
+      "level": "中",
+      "score": 5,
+      "detail": {
+        "n_person": 0,
+        "n_car": 5,
+        "n_motorcycle": 0,
+        "n_conflicts": 0,
+        "score": 5,
+        "level": "中"
+      }
+    },
+    "action": "建議立即模擬通報警局／救援（僅寫入 log，非真 110）。"
+  },
+  "yt_annotated": {
+    "高": {
+      "key": "sev_high",
+      "video_id": "rWdVBVlCPV8",
+      "accident_sec": 25.0,
+      "annotated_image": "/media-yolo/yt_sev_high_still.jpg",
+      "annotated_video": "/media-yolo/yt_sev_high_ann.mp4",
+      "peak": {
+        "frame": 39,
+        "t_sec": 25.5,
+        "t_rel": 6.5,
+        "level": "中",
+        "score": 5,
+        "detail": {
+          "n_person": 1,
+          "n_car": 4,
+          "n_motorcycle": 0,
+          "n_conflicts": 0,
+          "score": 5,
+          "level": "中"
+        },
+        "has_accident_box": true,
+        "accident_sec": 25.0
+      }
+    },
+    "中": {
+      "key": "sev_mid",
+      "video_id": "eL5HK4Vzhuk",
+      "accident_sec": 4.0,
+      "clip_start_sec": 3.0,
+      "pad_before": 1.0,
+      "mark_window": 2.5,
+      "accident_rel_sec": 1.0,
+      "annotated_image": "/media-yolo/yt_sev_mid_still.jpg",
+      "annotated_video": "/media-yolo/yt_sev_mid_ann.mp4",
+      "peak": {
+        "frame": 8,
+        "t_sec": 4.0,
+        "t_rel": 1.0,
+        "level": "高",
+        "score": 12,
+        "detail": {
+          "n_person": 1,
+          "n_car": 4,
+          "n_motorcycle": 1,
+          "n_conflicts": 2,
+          "score": 12,
+          "level": "高"
+        },
+        "has_accident_box": true,
+        "accident_sec": 4.0
+      }
+    },
+    "低": {
+      "key": "sev_low",
+      "video_id": "aXnCRkBFiBs",
+      "accident_sec": 6.0,
+      "annotated_image": "/media-yolo/yt_sev_low_still.jpg",
+      "annotated_video": "/media-yolo/yt_sev_low_ann.mp4",
+      "peak": {
+        "frame": 36,
+        "t_sec": 6.0,
+        "t_rel": 6.0,
+        "level": "高",
+        "score": 21,
+        "detail": {
+          "n_person": 7,
+          "n_car": 6,
+          "n_motorcycle": 0,
+          "n_conflicts": 2,
+          "score": 21,
+          "level": "高"
+        },
+        "has_accident_box": true,
+        "accident_sec": 6.0
+      }
+    }
+  },
+  "still_bust": "1796030157"
+}

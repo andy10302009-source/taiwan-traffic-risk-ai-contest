@@ -1,0 +1,27 @@
+{
+  "rf_cv_accuracy": 0.964,
+  "logistic_cv_accuracy": 0.956,
+  "rf_train_accuracy": 1.0,
+  "n_train": 795,
+  "label_counts": {
+    "機車型": 690,
+    "車流衝突型": 105
+  },
+  "video_align": {
+    "n": 2,
+    "agree_rate": 0.0,
+    "rows": [
+      {
+        "segment_id": "S003471",
+        "weak_label": "機車型",
+        "img_type": "行人型"
+      },
+      {
+        "segment_id": "IX00043",
+        "weak_label": "機車型",
+        "img_type": "行人型"
+      }
+    ]
+  },
+  "disclaimer": "弱標籤來自事故超額型態，不宣稱取代件數預測；影像對讀僅加值解釋。"
+}

@@ -1,0 +1,8 @@
+# 階段 B 自標類別（範本）
+path: C:/Users/Andy1/OneDrive/Documents/全國ai專題競賽/raw/labels_stage_b
+train: images
+val: images
+names:
+  0: crosswalk
+  1: traffic_signal
+  2: street_light
