@@ -1,166 +1,167 @@
 {
   "source": "live_recompute",
-  "updated": "2026-11-29",
-  "phi": 0.5,
-  "k_hsm": 2.0,
-  "train_years": 2.0,
-  "Capture_model_10pct": 0.550176,
-  "Capture_hsm_annual_10pct": 0.550016,
+  "updated": "2026-12-13",
+  "phi": 0.9539466475874748,
+  "k_hsm": 1.0482766541808117,
+  "train_years": 4.0,
+  "Capture_model_10pct": 0.489933,
+  "Capture_hsm_annual_10pct": 0.489933,
   "eb_vs_y114": {
-    "MAE": 0.717212,
-    "RMSE": 1.235522,
-    "poisson_deviance": 1.073947
+    "MAE": 0.834078,
+    "RMSE": 1.485611,
+    "poisson_deviance": 1.06036
   },
   "eb_legacy_vs_y114": {
-    "MAE": 1.234606,
-    "RMSE": 2.353376,
-    "poisson_deviance": 1.699456
+    "MAE": 0.834078,
+    "RMSE": 1.485611,
+    "poisson_deviance": 1.06036
   },
   "nb_vs_y114": {
-    "MAE": 1.995946,
-    "RMSE": 2.568535,
-    "poisson_deviance": 3.610211
+    "MAE": 1.160043,
+    "RMSE": 2.102111,
+    "poisson_deviance": 1.755207
   },
   "spearman_eb_y114": {
-    "rho": 0.578994,
+    "rho": 0.728254,
     "pvalue": 0.0
   },
   "AccHR_by_eb": {
     "AccHR_10pct": {
-      "rate": 0.921238,
-      "hits": 655,
-      "n_units": 711
+      "rate": 0.982571,
+      "hits": 451,
+      "n_units": 459
     },
     "AccHR_20pct": {
-      "rate": 0.807178,
-      "hits": 1147,
-      "n_units": 1421
+      "rate": 0.934569,
+      "hits": 857,
+      "n_units": 917
     },
     "AccHR_30pct": {
-      "rate": 0.700141,
-      "hits": 1492,
-      "n_units": 2131
+      "rate": 0.869913,
+      "hits": 1197,
+      "n_units": 1376
     }
   },
   "urban_prediction_vs_y114": {
-    "n": 6938,
-    "MAE": 0.720571,
-    "RMSE": 1.225225,
-    "spearman_rho": 0.584807,
+    "n": 4421,
+    "MAE": 0.846842,
+    "RMSE": 1.483142,
+    "spearman_rho": 0.735627,
     "spearman_pvalue": 0.0,
     "note": "排除快速／聯外後 HSM 年化 EB vs 114；HSM Ch12 市區幹道 SPF 適用範圍（freeway 見 Ch18，已自推薦池剔除）"
   },
   "urban_AccHR_by_eb": {
     "AccHR_10pct": {
-      "rate": 0.923631,
-      "hits": 641,
-      "n_units": 694
+      "rate": 0.984199,
+      "hits": 436,
+      "n_units": 443
     },
     "AccHR_20pct": {
-      "rate": 0.815562,
-      "hits": 1132,
-      "n_units": 1388
+      "rate": 0.938983,
+      "hits": 831,
+      "n_units": 885
     },
     "AccHR_30pct": {
-      "rate": 0.708453,
-      "hits": 1475,
-      "n_units": 2082
+      "rate": 0.878674,
+      "hits": 1166,
+      "n_units": 1327
     }
   },
   "calibration_by_eb_decile": [
     {
       "decile": 1,
-      "n": 711,
-      "eb_mean": 0.1748,
-      "eb_legacy_mean": 0.2777,
-      "y114_mean": 0.0774
+      "n": 459,
+      "eb_mean": 0.0448,
+      "eb_legacy_mean": 0.0448,
+      "y114_mean": 0.0131
     },
     {
       "decile": 2,
-      "n": 710,
-      "eb_mean": 0.2169,
-      "eb_legacy_mean": 0.3833,
-      "y114_mean": 0.1338
+      "n": 458,
+      "eb_mean": 0.1101,
+      "eb_legacy_mean": 0.1101,
+      "y114_mean": 0.0524
     },
     {
       "decile": 3,
-      "n": 710,
-      "eb_mean": 0.2214,
-      "eb_legacy_mean": 0.3974,
-      "y114_mean": 0.1535
+      "n": 459,
+      "eb_mean": 0.1596,
+      "eb_legacy_mean": 0.1596,
+      "y114_mean": 0.1634
     },
     {
       "decile": 4,
-      "n": 710,
-      "eb_mean": 0.224,
-      "eb_legacy_mean": 0.4057,
-      "y114_mean": 0.1859
+      "n": 458,
+      "eb_mean": 0.2242,
+      "eb_legacy_mean": 0.2242,
+      "y114_mean": 0.2686
     },
     {
       "decile": 5,
-      "n": 710,
-      "eb_mean": 0.2261,
-      "eb_legacy_mean": 0.4128,
-      "y114_mean": 0.1944
+      "n": 459,
+      "eb_mean": 0.375,
+      "eb_legacy_mean": 0.375,
+      "y114_mean": 0.4096
     },
     {
       "decile": 6,
-      "n": 710,
-      "eb_mean": 0.4011,
-      "eb_legacy_mean": 0.7269,
-      "y114_mean": 0.3704
+      "n": 458,
+      "eb_mean": 0.5703,
+      "eb_legacy_mean": 0.5703,
+      "y114_mean": 0.6114
     },
     {
       "decile": 7,
-      "n": 710,
-      "eb_mean": 0.684,
-      "eb_legacy_mean": 1.2575,
-      "y114_mean": 0.4761
+      "n": 458,
+      "eb_mean": 0.9255,
+      "eb_legacy_mean": 0.9255,
+      "y114_mean": 0.9956
     },
     {
       "decile": 8,
-      "n": 710,
-      "eb_mean": 1.0243,
-      "eb_legacy_mean": 1.88,
-      "y114_mean": 0.8662
+      "n": 459,
+      "eb_mean": 1.5713,
+      "eb_legacy_mean": 1.5713,
+      "y114_mean": 1.695
     },
     {
       "decile": 9,
-      "n": 710,
-      "eb_mean": 1.8125,
-      "eb_legacy_mean": 3.312,
-      "y114_mean": 1.5056
+      "n": 458,
+      "eb_mean": 2.7076,
+      "eb_legacy_mean": 2.7076,
+      "y114_mean": 2.7555
     },
     {
       "decile": 10,
-      "n": 711,
-      "eb_mean": 5.3141,
-      "eb_legacy_mean": 9.6087,
-      "y114_mean": 4.8439
+      "n": 459,
+      "eb_mean": 7.2411,
+      "eb_legacy_mean": 7.2411,
+      "y114_mean": 6.6797
     }
   ],
-  "period_note": "HSM Part C：N_predicted 與 N_observed 須同為訓練期合計（或皆年化）。本專案訓練 112–113（Y=2）、答案 114（一年）；真實預測誤差用年化 EB。",
+  "period_note": "HSM Part C：N_predicted 與 N_observed 須同為訓練期合計（或皆年化）。本專案訓練 110–113（Y=4）、答案 114（一年）；真實預測誤差用年化 EB。",
   "formulas": {
-    "EB": "N_exp=w·(μ·Y)+(1−w)·y_train；w=1/(1+k·μ·Y)；EB_annual=N_exp/Y；Y=2",
-    "EB_legacy": "舊：EB=w·μ+(1−w)·y_train（μ一年、y_train兩年，混期）",
+    "EB": "N_exp=w·(μ·Y)+(1−w)·y_train；w=1/(1+k·μ·Y)；EB_annual=N_exp/Y；Y=4",
+    "EB_legacy": "新模型無混期值",
     "PSI": "PSI = EB_annual − μ（excess expected）",
-    "r": "r_map = EB_legacy / length_m；r_hsm = EB_annual / length_m",
+    "r": "r = EB_annual（每處每年期望件數，不除以路長）",
     "Capture@k": "Capture@k = Σ y_114(前 k% by score) / Σ y_114",
-    "CMF": "μ_after = EB_annual·(1−p+p·CMF)（型態適用占比 p）"
+    "CMF": "μ_after = EB_annual·(1−p+p·CMF)（型態適用占比 p）",
+    "C_x": "C_x=ΣN_obs/ΣN_pred（設施）；μ_cal=μ·C_x（反事實；上線未乘）"
   },
-  "note": "計數誤差對答案年 114（一年）。eb_vs_y114＝HSM 多期後年化；eb_legacy_vs_y114＝舊儲存混期 EB（一年μ＋兩年y_train）。不以 R² 為主。",
+  "note": "計數誤差對答案年 114（一年）。eb_vs_y114＝HSM 多期後年化；不以 R² 為主。",
   "Capture_urban_excl_freeway_10pct": {
-    "rate": 0.545381,
-    "captured": 3383.0,
+    "rate": 0.485249,
+    "captured": 3010.0,
     "y114_total": 6203.0,
-    "n": 6938,
-    "n_units_10pct": 694,
+    "n": 4421,
+    "n_units_10pct": 443,
     "score": "r_hsm",
     "note": "排除快速／聯外後的 Capture@10%（r_hsm；本專案 SPF 適用範圍）"
   },
   "freeway_limitation": {
     "n": 164,
-    "sample_insufficient_n": 163,
+    "sample_insufficient_n": 161,
     "recommend_n": 0,
     "Capture_r_10pct": 0.236364,
     "y114_total": 55.0,
@@ -175,385 +176,334 @@
       "road_class": "快速／聯外",
       "y_train": 0.0,
       "y_114": 19.0,
-      "eb": 0.2272,
-      "eb_legacy": 0.4163,
-      "resid": 18.7728
-    },
-    {
-      "segment_id": "IX00004",
-      "name": "路口_IX00004",
-      "road_class": "交叉口",
-      "y_train": 36.0,
-      "y_114": 30.0,
-      "eb": 16.0873,
-      "eb_legacy": 28.7659,
-      "resid": 13.9127
+      "eb": 0.2147,
+      "eb_legacy": 0.2147,
+      "resid": 18.7853
     },
     {
       "segment_id": "IX00138",
-      "name": "路口_IX00138",
+      "name": "（交叉路口）",
       "road_class": "交叉口",
-      "y_train": 48.0,
+      "y_train": 81.0,
       "y_114": 35.0,
-      "eb": 21.304,
-      "eb_legacy": 37.9925,
-      "resid": 13.696
+      "eb": 20.184,
+      "eb_legacy": 20.184,
+      "resid": 14.816
+    },
+    {
+      "segment_id": "IX00406",
+      "name": "（交叉路口）",
+      "road_class": "交叉口",
+      "y_train": 19.0,
+      "y_114": 18.0,
+      "eb": 4.8672,
+      "eb_legacy": 4.8672,
+      "resid": 13.1328
     },
     {
       "segment_id": "S005384",
       "name": "高速二街",
       "road_class": "巷道／住區",
-      "y_train": 13.0,
+      "y_train": 31.0,
       "y_114": 18.0,
-      "eb": 6.2443,
-      "eb_legacy": 11.6182,
-      "resid": 11.7557
+      "eb": 5.3038,
+      "eb_legacy": 5.3038,
+      "resid": 12.6962
+    },
+    {
+      "segment_id": "IX00004",
+      "name": "（交叉路口）",
+      "road_class": "交叉口",
+      "y_train": 80.0,
+      "y_114": 30.0,
+      "eb": 19.8979,
+      "eb_legacy": 19.8979,
+      "resid": 10.1021
     },
     {
       "segment_id": "IX00502",
-      "name": "路口_IX00502",
+      "name": "（交叉路口）",
       "road_class": "交叉口",
-      "y_train": 12.0,
+      "y_train": 27.0,
       "y_114": 15.0,
-      "eb": 5.4891,
-      "eb_legacy": 9.7868,
-      "resid": 9.5109
+      "eb": 6.5796,
+      "eb_legacy": 6.5796,
+      "resid": 8.4204
     },
     {
-      "segment_id": "IX00406",
-      "name": "路口_IX00406",
-      "road_class": "交叉口",
-      "y_train": 19.0,
-      "y_114": 18.0,
-      "eb": 8.6285,
-      "eb_legacy": 15.4767,
-      "resid": 9.3715
-    },
-    {
-      "segment_id": "S005445",
+      "segment_id": "S002064",
       "name": "中正南路",
       "road_class": "主要幹道",
-      "y_train": 4.0,
-      "y_114": 10.0,
-      "eb": 2.0717,
-      "eb_legacy": 3.839,
-      "resid": 7.9283
+      "y_train": 23.0,
+      "y_114": 14.0,
+      "eb": 5.6093,
+      "eb_legacy": 5.6093,
+      "resid": 8.3907
     },
     {
-      "segment_id": "IX00512",
-      "name": "路口_IX00512",
+      "segment_id": "IX00815",
+      "name": "（交叉路口）",
       "road_class": "交叉口",
-      "y_train": 14.0,
+      "y_train": 24.0,
       "y_114": 14.0,
-      "eb": 6.3821,
-      "eb_legacy": 11.3996,
-      "resid": 7.6179
+      "eb": 6.103,
+      "eb_legacy": 6.103,
+      "resid": 7.897
     }
   ],
   "top_overpredictions": [
     {
       "segment_id": "IX00810",
-      "name": "路口_IX00810",
+      "name": "（交叉路口）",
       "road_class": "交叉口",
-      "y_train": 23.0,
+      "y_train": 35.0,
       "y_114": 0.0,
-      "eb": 10.3345,
-      "eb_legacy": 18.4469,
-      "resid": -10.3345
-    },
-    {
-      "segment_id": "IX00723",
-      "name": "路口_IX00723",
-      "road_class": "交叉口",
-      "y_train": 12.0,
-      "y_114": 0.0,
-      "eb": 5.4993,
-      "eb_legacy": 9.8191,
-      "resid": -5.4993
-    },
-    {
-      "segment_id": "S005005",
-      "name": "中正南路",
-      "road_class": "主要幹道",
-      "y_train": 10.0,
-      "y_114": 0.0,
-      "eb": 4.9421,
-      "eb_legacy": 9.3366,
-      "resid": -4.9421
-    },
-    {
-      "segment_id": "S001414",
-      "name": "大橋三街",
-      "road_class": "巷道／住區",
-      "y_train": 10.0,
-      "y_114": 0.0,
-      "eb": 4.8161,
-      "eb_legacy": 8.8971,
-      "resid": -4.8161
-    },
-    {
-      "segment_id": "S001559",
-      "name": "復興路",
-      "road_class": "主要幹道",
-      "y_train": 9.0,
-      "y_114": 0.0,
-      "eb": 4.3242,
-      "eb_legacy": 7.9368,
-      "resid": -4.3242
-    },
-    {
-      "segment_id": "IX00975",
-      "name": "路口_IX00975",
-      "road_class": "交叉口",
-      "y_train": 9.0,
-      "y_114": 0.0,
-      "eb": 4.1772,
-      "eb_legacy": 7.4555,
-      "resid": -4.1772
+      "eb": 8.511,
+      "eb_legacy": 8.511,
+      "resid": -8.511
     }
   ],
-  "overprediction_n_top5pct_zero114": 6,
+  "overprediction_n_top5pct_zero114": 1,
   "severity_Capture_r_10pct": {
-    "rate": 0.556946,
-    "captured": 4851.0,
+    "rate": 0.49667,
+    "captured": 4326.0,
     "total": 8710.0,
-    "n_units": 711,
+    "n_units": 459,
     "score": "r_hsm"
   },
   "Capture_by_facility": {
     "intersection": {
       "n": 1018,
       "y114_total": 3084.0,
-      "Capture_r_10pct": 0.374189,
-      "Capture_r_10pct_cases": 1154.0,
+      "Capture_r_10pct": 0.379377,
+      "Capture_r_10pct_cases": 1170.0,
       "n_units_10pct": 102,
       "score": "r_hsm"
     },
     "segment": {
-      "n": 6084,
+      "n": 3567,
       "y114_total": 3174.0,
-      "Capture_r_10pct": 0.454631,
-      "Capture_r_10pct_cases": 1443.0,
-      "n_units_10pct": 609,
+      "Capture_r_10pct": 0.477001,
+      "Capture_r_10pct_cases": 1514.0,
+      "n_units_10pct": 357,
       "score": "r_hsm"
     }
   },
   "urban_screening_compare": {
-    "n": 6938,
-    "Capture_r_hsm_10pct": 0.545381,
-    "Capture_r_10pct": 0.545381,
-    "Capture_PSI_10pct": 0.542963,
-    "overlap_r_psi_10pct": 0.956772,
-    "psi_positive_n": 751,
-    "psi_positive_share": 0.108244,
-    "psi_positive_among_y_pos": 0.2439,
-    "y0_n": 3859,
+    "n": 4421,
+    "Capture_r_hsm_10pct": 0.485249,
+    "Capture_r_10pct": 0.485249,
+    "Capture_PSI_10pct": 0.418991,
+    "overlap_r_psi_10pct": 0.663657,
+    "psi_positive_n": 1369,
+    "psi_positive_share": 0.309658,
+    "psi_positive_among_y_pos": 0.4758,
+    "y0_n": 1544,
     "note": "排除快速／聯外；PSI=EB_annual−μ。訓練期 0 件單元 EB=w·μ<μ → PSI≤0（非無風險，而是無超額）。HSM Excess Expected 著重 PSI>0 改善潛力。"
   },
-  "length_proxy_note": "路口 length_m=50m 代理（非實測）；r=EB/L 路口間可相對比較，跨路口／路段混比時解讀需保守。",
+  "length_proxy_note": "排序用每處期望件數，不除以路長，路口 50m 代理長度不影響名次。",
   "sample_size_reliability": [
     {
       "band": "y0",
-      "n": 3980,
-      "MAE": 0.3188,
-      "AccHR_10pct": 0.1533,
-      "Capture_10pct": 0.0,
-      "y114_share": 0.1
+      "n": 1642,
+      "MAE": 0.2068,
+      "AccHR_10pct": 0.2424,
+      "Capture_10pct": 0.3281,
+      "y114_share": 0.0307
     },
     {
       "band": "y1-2",
-      "n": 1746,
-      "MAE": 0.8085,
-      "AccHR_10pct": 0.5029,
-      "Capture_10pct": 0.1541,
-      "y114_share": 0.1846
+      "n": 1029,
+      "MAE": 0.5667,
+      "AccHR_10pct": 0.4369,
+      "Capture_10pct": 0.1486,
+      "y114_share": 0.0709
     },
     {
       "band": "y3-5",
-      "n": 744,
-      "MAE": 1.2877,
-      "AccHR_10pct": 0.76,
-      "Capture_10pct": 0.1546,
-      "y114_share": 0.1902
+      "n": 635,
+      "MAE": 0.8999,
+      "AccHR_10pct": 0.7031,
+      "Capture_10pct": 0.1627,
+      "y114_share": 0.1061
     },
     {
       "band": "y6+",
-      "n": 632,
-      "MAE": 2.3028,
-      "AccHR_10pct": 0.9844,
-      "Capture_10pct": 0.2586,
-      "y114_share": 0.5252
+      "n": 1279,
+      "MAE": 1.8218,
+      "AccHR_10pct": 0.9922,
+      "Capture_10pct": 0.2866,
+      "y114_share": 0.7923
     }
   ],
   "sample_size_note": "依訓練期 y_train 分帶：樣本越多 AccHR 越高；y0 帶靠 SPF，答案年易突變、Capture 弱。",
   "spatial_block_screening": [
     {
       "block": 0,
-      "n": 811,
-      "Capture_10pct": 0.4902,
-      "AccHR_10pct": 0.9634,
-      "y114": 1120.0
+      "n": 529,
+      "Capture_10pct": 0.4103,
+      "AccHR_10pct": 1.0,
+      "y114": 1126.0
     },
     {
       "block": 1,
-      "n": 814,
-      "Capture_10pct": 0.5088,
-      "AccHR_10pct": 0.9634,
-      "y114": 906.0
+      "n": 534,
+      "Capture_10pct": 0.4534,
+      "AccHR_10pct": 1.0,
+      "y114": 869.0
     },
     {
       "block": 2,
-      "n": 743,
-      "Capture_10pct": 0.4642,
-      "AccHR_10pct": 0.8,
-      "y114": 545.0
+      "n": 466,
+      "Capture_10pct": 0.4647,
+      "AccHR_10pct": 0.9787,
+      "y114": 553.0
     },
     {
       "block": 3,
-      "n": 1137,
-      "Capture_10pct": 0.565,
-      "AccHR_10pct": 0.9474,
-      "y114": 1230.0
+      "n": 736,
+      "Capture_10pct": 0.5036,
+      "AccHR_10pct": 0.973,
+      "y114": 1263.0
     },
     {
       "block": 4,
-      "n": 618,
-      "Capture_10pct": 0.5049,
-      "AccHR_10pct": 0.9516,
-      "y114": 822.0
+      "n": 388,
+      "Capture_10pct": 0.4035,
+      "AccHR_10pct": 1.0,
+      "y114": 808.0
     },
     {
       "block": 5,
-      "n": 612,
-      "Capture_10pct": 0.4801,
-      "AccHR_10pct": 0.9355,
-      "y114": 452.0
+      "n": 404,
+      "Capture_10pct": 0.3928,
+      "AccHR_10pct": 1.0,
+      "y114": 471.0
     },
     {
       "block": 6,
-      "n": 420,
-      "Capture_10pct": 0.4641,
-      "AccHR_10pct": 0.9524,
-      "y114": 418.0
+      "n": 264,
+      "Capture_10pct": 0.4358,
+      "AccHR_10pct": 1.0,
+      "y114": 436.0
     },
     {
       "block": 7,
-      "n": 935,
-      "Capture_10pct": 0.6173,
-      "AccHR_10pct": 0.7979,
-      "y114": 473.0
+      "n": 606,
+      "Capture_10pct": 0.5798,
+      "AccHR_10pct": 0.9344,
+      "y114": 445.0
     },
     {
       "block": 8,
-      "n": 1012,
-      "Capture_10pct": 0.6062,
-      "AccHR_10pct": 0.6373,
-      "y114": 292.0
+      "n": 658,
+      "Capture_10pct": 0.6446,
+      "AccHR_10pct": 0.8182,
+      "y114": 287.0
     }
   ],
   "spatial_block_summary": {
     "n_blocks": 9,
-    "Capture_10pct_mean": 0.5223,
-    "Capture_10pct_std": 0.0557
+    "Capture_10pct_mean": 0.4765,
+    "Capture_10pct_std": 0.0808
   },
   "spatial_block_note": "3×3 地理分塊各自算 Capture@10%／AccHR；檢視空間異質，非嚴格外推 holdout。",
   "eb_calibration_linear": {
-    "intercept": -0.0565,
-    "slope": 0.91,
-    "MAE_calibrated": 0.6594,
-    "obs_over_pred_top20pct": 0.891,
-    "obs_over_pred_bottom20pct": 0.539,
+    "intercept": 0.1126,
+    "slope": 0.8987,
+    "MAE_calibrated": 0.856,
+    "obs_over_pred_top20pct": 0.9483,
+    "obs_over_pred_bottom20pct": 0.4228,
     "note": "診斷用：用答案年 114 擬合的線性校正（有洩漏，不可當上線參數）。上線／誠實報告見 eb_transfer_calibration（112→113 擬合）。"
   },
-  "recommend_cost_efficiency": null,
   "Capture_AccHR_by_unit_type": {
     "intersection": {
       "n": 1018,
-      "Capture_10pct": 0.3742,
+      "Capture_10pct": 0.3794,
       "AccHR_10pct": 0.9902,
       "y114": 3084.0
     },
     "segment": {
-      "n": 6084,
-      "Capture_10pct": 0.4546,
-      "AccHR_10pct": 0.775,
+      "n": 3567,
+      "Capture_10pct": 0.477,
+      "AccHR_10pct": 0.9468,
       "y114": 3174.0
     }
   },
   "ranking_stability_top10": {
-    "n_top": 711,
-    "jaccard_r_eb": 0.7091,
-    "jaccard_r_psi": 0.9506,
-    "jaccard_r_history": 1.0,
-    "jaccard_eb_psi": 0.732,
+    "n_top": 459,
+    "jaccard_r_eb": 1.0,
+    "jaccard_r_psi": 0.5049,
+    "jaccard_r_history": 0.9165,
+    "jaccard_eb_psi": 0.5049,
     "note": "前10% 排序重疊（Jaccard）；與純歷史重疊高表示觀測主導篩選。"
   },
   "eb_weight_and_zero_history": {
     "w_hsm": {
-      "mean": 0.1214,
-      "p10": 0.0785,
-      "p50": 0.1031,
-      "p90": 0.1476
+      "mean": 0.3039,
+      "p10": 0.0719,
+      "p50": 0.2411,
+      "p90": 0.6776
     },
     "zero_history": {
-      "n": 3980,
-      "y114_share": 0.1,
-      "Capture_mu_L_10pct": 0.147,
-      "Capture_r_hsm_10pct": 0.0,
-      "AccHR_mu_L_10pct": 0.1683,
+      "n": 1642,
+      "y114_share": 0.0307,
+      "Capture_mu_L_10pct": 0.3281,
+      "Capture_r_hsm_10pct": 0.3281,
+      "AccHR_mu_L_10pct": 0.2424,
       "note": "訓練期 0 件：應靠 SPF μ；Capture 低表示答案年突變／外推難。"
     },
     "note": "HSM w=1/(1+k·μ·Y)；w 低→信觀測。零歷史帶能量化模型相對純歷史的增量。"
   },
   "year_transfer_stability": {
-    "Capture_eb112_on_y113_10pct": 0.5478,
-    "AccHR_eb112_on_y113_10pct": 0.9212,
-    "Capture_hot113_on_y114_10pct": 0.532,
-    "Capture_eb_hsm_on_y114_10pct": 0.55,
-    "spearman_y112_y113": 0.5873,
-    "spearman_y113_y114": 0.5759,
-    "spearman_eb_y114": 0.579,
+    "Capture_eb112_on_y113_10pct": 0.484,
+    "AccHR_eb112_on_y113_10pct": 0.9782,
+    "Capture_hot113_on_y114_10pct": 0.4675,
+    "Capture_eb_hsm_on_y114_10pct": 0.4899,
+    "spearman_y112_y113": 0.6633,
+    "spearman_y113_y114": 0.6566,
+    "spearman_eb_y114": 0.7283,
     "note": "112→113 伪留出與 113→114 熱點轉移；檢視跨年排序穩定。"
   },
   "cmf_recommend_audit": {
-    "n_recommend": 794,
+    "n_recommend": 1441,
     "cmf_missing": 0,
-    "cmf_mean": 0.7574,
-    "p_applicable_mean": 0.6897,
-    "mean_delta": 0.8171,
-    "mean_reduction_rate": 0.1656,
-    "share_reduction_5_40pct": 1.0,
+    "cmf_mean": 0.76,
+    "p_applicable_mean": 0.7101,
+    "mean_delta": 0.6135,
+    "mean_reduction_rate": 0.1683,
+    "share_reduction_5_40pct": 0.9993,
     "top_treatments": {
-      "機車待轉區／左轉動線": 571,
-      "新設號誌（紅綠燈）／停讓": 216,
-      "行人停讓線／行人時相": 6,
-      "速限檢討＋減速標線／設施": 1
+      "機車待轉區／左轉動線": 923,
+      "新設號誌（紅綠燈）／停讓": 508,
+      "行人停讓線／行人時相": 8,
+      "速限檢討＋減速標線／設施": 2
     },
     "literature_by_treatment": [
       {
         "treatment": "機車待轉區／左轉動線",
-        "n": 571,
+        "n": 923,
         "cmf_used": 0.75,
         "lit_range": "0.72–0.86（Clearinghouse 左轉保護時相近似）",
         "stance": "保守示意；非機車專屬實證"
       },
       {
         "treatment": "新設號誌（紅綠燈）／停讓",
-        "n": 216,
+        "n": 508,
         "cmf_used": 0.78,
         "lit_range": "約 0.7–0.9（新設號誌／停標視情境）",
         "stance": "偏保守並乘 p"
       },
       {
         "treatment": "行人停讓線／行人時相",
-        "n": 6,
+        "n": 8,
         "cmf_used": null,
         "lit_range": "約 0.7–0.8 示意；p 常低",
         "stance": "有效降幅看 p·(1−CMF)"
       },
       {
         "treatment": "速限檢討＋減速標線／設施",
-        "n": 1,
+        "n": 2,
         "cmf_used": null,
         "lit_range": "速限／減速設施文獻差異大",
         "stance": "個案示意"
@@ -563,150 +513,115 @@
   },
   "hotspot_fp_honesty": {
     "top10_by_eb": {
-      "n": 711,
-      "FP_rate_y114_zero": 0.0788,
-      "AccHR": 0.9212,
-      "FP_mean_y_train": 6.6964,
-      "TP_mean_y_train": 11.8031,
-      "both_train_years_share": 0.9845,
-      "FP_both_years": 0.0786,
-      "FP_single_year": 0.0909
+      "n": 459,
+      "FP_rate_y114_zero": 0.0174,
+      "AccHR": 0.9826,
+      "FP_mean_y_train": 20.125,
+      "TP_mean_y_train": 30.2639,
+      "both_train_years_share": 0.9891,
+      "FP_both_years": 0.0154,
+      "FP_single_year": 0.2
     },
     "top10_by_history": {
-      "n": 711,
-      "FP_rate_y114_zero": 0.0703
+      "n": 459,
+      "FP_rate_y114_zero": 0.0174
     },
     "recommend_pool": {
-      "n": 794,
-      "zero_y114_share": 0.0932,
-      "overpred_share": 0.6222,
-      "mean_resid": -0.4767,
+      "n": 1441,
+      "zero_y114_share": 0.143,
+      "overpred_share": 0.5815,
+      "mean_resid": -0.1309,
       "note": "推薦池對答案年：zero_y114＝投資後可能無事故（偽陽性風險）；overpred_share／mean_resid＜0 表示年化 EB 仍略高估。"
     },
     "note": "FP＝前10% 熱點在答案年 114 仍 0 件（迴歸均值／運氣）；與 AccHR、Capture 互補。非分類準確率。"
   },
   "overdispersion_k_audit": {
-    "phi_stored": 0.5,
-    "k_stored": 2.0,
-    "k_mom_global": 0.8166,
-    "k_cameron_trivedi": 1.3354,
-    "k_pearson_approx_1": 1.5032,
-    "pearson_at_stored_k": 0.7185,
+    "phi_stored": 0.9539,
+    "k_stored": 1.0483,
+    "k_mom_global": 3.5418,
+    "k_cameron_trivedi": 1.4491,
+    "k_pearson_approx_1": 1.6636,
+    "pearson_at_stored_k": 1.3219,
     "k_sensitivity": [
       {
         "k": 0.5,
-        "pearson_ratio": 2.1297,
-        "Capture_10pct": 0.5487,
-        "MAE_vs_y114": 0.927
+        "pearson_ratio": 2.1351,
+        "Capture_10pct": 0.4899,
+        "MAE_vs_y114": 0.8461
       },
       {
         "k": 1.0,
-        "pearson_ratio": 1.2851,
-        "Capture_10pct": 0.55,
-        "MAE_vs_y114": 0.795
+        "pearson_ratio": 1.3663,
+        "Capture_10pct": 0.4906,
+        "MAE_vs_y114": 0.8347
       },
       {
         "k": 2.0,
-        "pearson_ratio": 0.7185,
-        "Capture_10pct": 0.55,
-        "MAE_vs_y114": 0.7172
+        "pearson_ratio": 0.8143,
+        "Capture_10pct": 0.4912,
+        "MAE_vs_y114": 0.8276
       },
       {
         "k": 4.0,
-        "pearson_ratio": 0.3824,
-        "Capture_10pct": 0.55,
-        "MAE_vs_y114": 0.6727
+        "pearson_ratio": 0.4586,
+        "Capture_10pct": 0.4938,
+        "MAE_vs_y114": 0.8229
       },
       {
         "k": 8.0,
-        "pearson_ratio": 0.1977,
-        "Capture_10pct": 0.55,
-        "MAE_vs_y114": 0.6483
+        "pearson_ratio": 0.2476,
+        "Capture_10pct": 0.4923,
+        "MAE_vs_y114": 0.8196
       }
     ],
     "road_class_residuals": [
       {
         "road_class": "主要幹道",
-        "n": 802,
-        "MAE": 1.019,
-        "mean_resid": -0.1277,
-        "eb_mean": 1.5379,
-        "y114_mean": 1.4102,
-        "Capture_10pct": 0.3289
+        "n": 647,
+        "MAE": 1.0289,
+        "mean_resid": -0.0127,
+        "eb_mean": 1.7608,
+        "y114_mean": 1.7481,
+        "Capture_10pct": 0.374
       },
       {
         "road_class": "交叉口",
         "n": 1018,
-        "MAE": 1.4892,
-        "mean_resid": 0.0391,
-        "eb_mean": 2.9904,
+        "MAE": 1.4512,
+        "mean_resid": -0.1487,
+        "eb_mean": 3.1782,
         "y114_mean": 3.0295,
-        "Capture_10pct": 0.3742
+        "Capture_10pct": 0.3794
       },
       {
         "road_class": "巷道／住區",
-        "n": 4018,
-        "MAE": 0.5111,
-        "mean_resid": -0.1854,
-        "eb_mean": 0.5568,
-        "y114_mean": 0.3713,
-        "Capture_10pct": 0.3887
+        "n": 2095,
+        "MAE": 0.5899,
+        "mean_resid": 0.0223,
+        "eb_mean": 0.6899,
+        "y114_mean": 0.7122,
+        "Capture_10pct": 0.4403
       },
       {
         "road_class": "快速／聯外",
         "n": 164,
-        "MAE": 0.5751,
-        "mean_resid": -0.1522,
-        "eb_mean": 0.4875,
+        "MAE": 0.49,
+        "mean_resid": -0.0334,
+        "eb_mean": 0.3687,
         "y114_mean": 0.3354,
         "Capture_10pct": 0.2364
       },
       {
         "road_class": "次要道路",
-        "n": 1100,
-        "MAE": 0.557,
-        "mean_resid": -0.2067,
-        "eb_mean": 0.6576,
-        "y114_mean": 0.4509,
-        "Capture_10pct": 0.498
+        "n": 661,
+        "MAE": 0.552,
+        "mean_resid": -0.0192,
+        "eb_mean": 0.7696,
+        "y114_mean": 0.7504,
+        "Capture_10pct": 0.6069
       }
     ],
     "note": "HSM k 過散參數：Pearson≈1 較貼訓練變異；Capture@10% 對 k 不敏感＝排序多由觀測主導。路型 MAE／殘差揭露 SPF 適用異質（快速／聯外最弱）。本 tick 不改預設 k，僅誠實量化。"
-  },
-  "length_proxy_sensitivity": {
-    "default_intersection_length_m": 50.0,
-    "n_intersection": 1018,
-    "grid": [
-      {
-        "intersection_length_m": 30.0,
-        "Capture_10pct": 0.539,
-        "Capture_intersection_10pct": 0.3742,
-        "jaccard_vs_50m": 0.8184,
-        "intersection_share_top10": 0.7961
-      },
-      {
-        "intersection_length_m": 50.0,
-        "Capture_10pct": 0.55,
-        "Capture_intersection_10pct": 0.3742,
-        "jaccard_vs_50m": 1.0,
-        "intersection_share_top10": 0.6962
-      },
-      {
-        "intersection_length_m": 80.0,
-        "Capture_10pct": 0.5441,
-        "Capture_intersection_10pct": 0.3742,
-        "jaccard_vs_50m": 0.8396,
-        "intersection_share_top10": 0.609
-      },
-      {
-        "intersection_length_m": 100.0,
-        "Capture_10pct": 0.5385,
-        "Capture_intersection_10pct": 0.3742,
-        "jaccard_vs_50m": 0.7257,
-        "intersection_share_top10": 0.5373
-      }
-    ],
-    "note": "路口 length 為代理：縮短會抬高 r、混池前10% 路口占比上升；路口內 Capture 不變（同分母縮放）。跨路口／路段混比需保守。"
   },
   "budget_counterfactual_audit": {
     "tiers": [
@@ -714,117 +629,117 @@
         "budget_wan": 1000,
         "n_selected": 14,
         "spent": 1000.0,
-        "delta_model": 47.88,
-        "delta_severity_model": 65.69,
-        "delta_hotspot_same_budget": 45.12,
-        "lift_vs_hotspot": 1.0612
+        "delta_model": 48.92,
+        "delta_severity_model": 65.5,
+        "delta_hotspot_same_budget": 37.5,
+        "lift_vs_hotspot": 1.3045
       },
       {
         "budget_wan": 3000,
         "n_selected": 39,
         "spent": 3000.0,
-        "delta_model": 105.32,
-        "delta_severity_model": 143.95,
-        "delta_hotspot_same_budget": 102.84,
-        "lift_vs_hotspot": 1.0241
+        "delta_model": 108.43,
+        "delta_severity_model": 145.93,
+        "delta_hotspot_same_budget": 91.9,
+        "lift_vs_hotspot": 1.1799
       },
       {
         "budget_wan": 5000,
-        "n_selected": 67,
+        "n_selected": 64,
         "spent": 5000.0,
-        "delta_model": 147.95,
-        "delta_severity_model": 201.12,
-        "delta_hotspot_same_budget": 130.65,
-        "lift_vs_hotspot": 1.1324
+        "delta_model": 154.64,
+        "delta_severity_model": 209.75,
+        "delta_hotspot_same_budget": 123.73,
+        "lift_vs_hotspot": 1.2498
       },
       {
         "budget_wan": 6800,
-        "n_selected": 90,
-        "spent": 6780.0,
-        "delta_model": 178.83,
-        "delta_severity_model": 245.75,
-        "delta_hotspot_same_budget": 152.78,
-        "lift_vs_hotspot": 1.1705
+        "n_selected": 88,
+        "spent": 6800.0,
+        "delta_model": 189.02,
+        "delta_severity_model": 256.51,
+        "delta_hotspot_same_budget": 145.78,
+        "lift_vs_hotspot": 1.2966
       },
       {
         "budget_wan": 10000,
-        "n_selected": 130,
-        "spent": 9980.0,
-        "delta_model": 227.75,
-        "delta_severity_model": 312.43,
-        "delta_hotspot_same_budget": 184.4,
-        "lift_vs_hotspot": 1.2351
+        "n_selected": 128,
+        "spent": 10000.0,
+        "delta_model": 241.74,
+        "delta_severity_model": 329.18,
+        "delta_hotspot_same_budget": 185.8,
+        "lift_vs_hotspot": 1.3011
       }
     ],
     "note": "同預算下模型預期降幅 delta_model 對純熱點配置；lift>1 表示模型優於同額熱點。嚴重度為受傷+10×死亡代理，非完整 EPDO。"
   },
   "severity_screening_honesty": {
-    "EB_screen_Capture_count_10pct": 0.55,
-    "EB_screen_Capture_severity_10pct": 0.5569,
+    "EB_screen_Capture_count_10pct": 0.4899,
+    "EB_screen_Capture_severity_10pct": 0.4967,
     "high_severity_ge5": {
-      "n": 571,
-      "recall_in_EB_top10": 0.6935,
-      "hits": 396
+      "n": 610,
+      "recall_in_EB_top10": 0.5623,
+      "hits": 343
     },
-    "mean_severity_per_crash_top10": 1.4094,
+    "mean_severity_per_crash_top10": 1.411,
     "mean_severity_per_crash_all": 1.3918,
     "severity_train_screen": {
-      "Capture_count_10pct": 0.5407,
-      "Capture_severity_10pct": 0.5462
+      "Capture_count_10pct": 0.4871,
+      "Capture_severity_10pct": 0.493
     },
-    "jaccard_EB_vs_severity_train_top10": 0.8588,
+    "jaccard_EB_vs_severity_train_top10": 0.836,
     "note": "嚴重度≈受傷+10×死亡；EB 件數排序與嚴重度排序重疊高時，件數熱點大致也能抓重傷熱點，但仍非社會成本最佳化。"
   },
   "prediction_decomposition_honesty": {
-    "w_hsm_mean": 0.1214,
+    "w_hsm_mean": 0.3039,
     "spf_share_of_eb": {
-      "mean": 0.6487,
-      "p50": 1.0,
+      "mean": 0.5034,
+      "p50": 0.3229,
       "y0_mean": 1.0,
-      "y_pos_mean": 0.2008,
-      "recommend_mean": 0.0587
+      "y_pos_mean": 0.2263,
+      "recommend_mean": 0.0852
     },
-    "mu_nb_corr_y114": 0.0662,
-    "y_train_corr_y114": 0.829,
+    "mu_nb_corr_y114": 0.6469,
+    "y_train_corr_y114": 0.8429,
     "feature_correlations": [
       {
         "feature": "y_train",
-        "corr_y114": 0.829,
+        "corr_y114": 0.8429,
         "corr_y_train": 1.0
       },
       {
         "feature": "eb",
-        "corr_y114": 0.826,
-        "corr_y_train": 0.9991
+        "corr_y114": 0.8443,
+        "corr_y_train": 0.997
       },
       {
         "feature": "r",
-        "corr_y114": 0.8225,
-        "corr_y_train": 0.9761
+        "corr_y114": 0.8443,
+        "corr_y_train": 0.997
       },
       {
         "feature": "mu_nb",
-        "corr_y114": 0.0662,
-        "corr_y_train": 0.0856
+        "corr_y114": 0.6469,
+        "corr_y_train": 0.6965
       },
       {
         "feature": "severity_train",
-        "corr_y114": 0.8173,
-        "corr_y_train": 0.9875
+        "corr_y114": 0.8353,
+        "corr_y_train": 0.9925
       },
       {
         "feature": "pct_motorcycle",
-        "corr_y114": 0.3685,
-        "corr_y_train": 0.4372
+        "corr_y114": 0.3603,
+        "corr_y_train": 0.3988
       },
       {
         "feature": "speed_median",
-        "corr_y114": 0.3793,
-        "corr_y_train": 0.4611
+        "corr_y114": 0.3301,
+        "corr_y_train": 0.3749
       }
     ],
     "missingness_ge_1pct": {
-      "cmf": 0.8881
+      "cmf": 0.6851
     },
     "label_year_columns_present": [
       "y_114",
@@ -836,49 +751,49 @@
     "note": "EB= w·μ+(1−w)·歷史；推薦池 SPF 占比低＝改善排序近訓練期事故。μ 與 114 相關弱、y_train 強屬預期，非把 114 當特徵。y_114／severity_114 僅答案年驗證；合併產生的 _f 複本已丟棄。"
   },
   "spatial_residual_honesty": {
-    "neighbor_resid_corr": 0.0577,
+    "neighbor_resid_corr": 0.0596,
     "grid": "12x12_quantile",
     "note": "殘差與同格鄰近均值相關；低＝EB 後空間聚集弱。非嚴格 Moran’s I。"
   },
   "treatment_p_audit": {
-    "n_recommend": 794,
-    "p_mean": 0.6897,
-    "p_p50": 0.6584,
-    "share_p_lt_0_5": 0.0932,
-    "share_p_ge_0_8": 0.2557,
-    "eff_reduction_mean": 0.1656,
+    "n_recommend": 1441,
+    "p_mean": 0.7101,
+    "p_p50": 0.6667,
+    "share_p_lt_0_5": 0.0847,
+    "share_p_ge_0_8": 0.3033,
+    "eff_reduction_mean": 0.1683,
     "by_treatment": [
       {
         "treatment": "機車待轉區／左轉動線",
-        "n": 571,
-        "p_mean": 0.6267,
+        "n": 923,
+        "p_mean": 0.6161,
         "p_min": 0.2667,
         "cmf_mean": 0.75,
-        "eff_reduction_mean": 0.1567
+        "eff_reduction_mean": 0.154
       },
       {
         "treatment": "新設號誌（紅綠燈）／停讓",
-        "n": 216,
-        "p_mean": 0.8661,
-        "p_min": 0.4286,
+        "n": 508,
+        "p_mean": 0.8884,
+        "p_min": 0.4167,
         "cmf_mean": 0.78,
-        "eff_reduction_mean": 0.1905
+        "eff_reduction_mean": 0.1954
       },
       {
         "treatment": "行人停讓線／行人時相",
-        "n": 6,
-        "p_mean": 0.3524,
-        "p_min": 0.2727,
+        "n": 8,
+        "p_mean": 0.3137,
+        "p_min": 0.2632,
         "cmf_mean": 0.63,
-        "eff_reduction_mean": 0.1304
+        "eff_reduction_mean": 0.1161
       },
       {
         "treatment": "速限檢討＋減速標線／設施",
-        "n": 1,
-        "p_mean": 0.5694,
-        "p_min": 0.5694,
+        "n": 2,
+        "p_mean": 0.3833,
+        "p_min": 0.3,
         "cmf_mean": 0.85,
-        "eff_reduction_mean": 0.0854
+        "eff_reduction_mean": 0.0575
       }
     ],
     "exposure_data_gap": {
@@ -896,35 +811,35 @@
     "note": "無 AADT／VKT 曝露時，r=EB/L 僅以長度正規化；跨流量差異大的單元比較需保守。"
   },
   "legacy_vs_hsm_honesty": {
-    "jaccard_top10_r": 0.9944,
+    "jaccard_top10_r": 1.0,
     "spearman_eb": 1.0,
-    "Capture_hsm_10pct": 0.55,
-    "Capture_legacy_10pct": 0.5502,
-    "legacy_over_hsm_mean_ratio": 1.7902,
-    "MAE_hsm": 0.7172,
-    "MAE_legacy": 1.2346,
+    "Capture_hsm_10pct": 0.4899,
+    "Capture_legacy_10pct": 0.4899,
+    "legacy_over_hsm_mean_ratio": 1.0,
+    "MAE_hsm": 0.8341,
+    "MAE_legacy": 0.8341,
     "note": "地圖／儲存 eb 為混期（約高估 ×Y）；排序與年化幾乎重合，計數誤差必須用年化 EB。勿把 legacy 量值當一年期望。"
   },
   "missed_hotspot_honesty": {
-    "y114_top10_n": 711,
-    "overlap_EB_top10": 0.6681,
-    "missed_by_EB_top20_n": 104,
-    "missed_share_of_y114_top10": 0.1463,
-    "missed_y114_cases": 405.0,
-    "missed_y114_share_of_all": 0.0647,
-    "y114_top10_zero_train_share": 0.0338,
+    "y114_top10_n": 459,
+    "overlap_EB_top10": 0.6623,
+    "missed_by_EB_top20_n": 55,
+    "missed_share_of_y114_top10": 0.1198,
+    "missed_y114_cases": 300.0,
+    "missed_y114_share_of_all": 0.0479,
+    "y114_top10_zero_train_share": 0.0022,
     "missed_road_class": {
-      "巷道／住區": 46,
-      "主要幹道": 28,
-      "交叉口": 16,
-      "次要道路": 13,
+      "交叉口": 26,
+      "巷道／住區": 17,
+      "主要幹道": 8,
+      "次要道路": 3,
       "快速／聯外": 1
     },
     "missed_unit_type": {
-      "segment": 88,
-      "intersection": 16
+      "segment": 29,
+      "intersection": 26
     },
-    "sample_insufficient_n": 6307,
+    "sample_insufficient_n": 3140,
     "sample_insufficient_recommend_n": 0,
     "note": "答案年熱點未進 EB 前20%＝突變／曝露不足／freeway 限制；sample_insufficient 不進推薦。Capture 無法＝100%。"
   },
@@ -932,205 +847,250 @@
     "strata": [
       {
         "stratum": "night_gt0",
-        "n": 567,
-        "y114_share": 0.3474,
-        "Capture_10pct": 0.3372,
-        "AccHR_10pct": 0.9825,
-        "MAE": 1.8716
+        "n": 1539,
+        "y114_share": 0.7785,
+        "Capture_10pct": 0.3241,
+        "AccHR_10pct": 0.9935,
+        "MAE": 1.5433
       },
       {
         "stratum": "night_eq0",
-        "n": 6535,
-        "y114_share": 0.6526,
-        "Capture_10pct": 0.4919,
-        "AccHR_10pct": 0.8318,
-        "MAE": 0.6171
+        "n": 3046,
+        "y114_share": 0.2215,
+        "Capture_10pct": 0.4372,
+        "AccHR_10pct": 0.7377,
+        "MAE": 0.4758
       },
       {
         "stratum": "rain_gt0",
-        "n": 543,
-        "y114_share": 0.3322,
-        "Capture_10pct": 0.3603,
+        "n": 915,
+        "y114_share": 0.5602,
+        "Capture_10pct": 0.324,
         "AccHR_10pct": 1.0,
-        "MAE": 1.8683
+        "MAE": 1.7467
       },
       {
         "stratum": "rain_eq0",
-        "n": 6559,
-        "y114_share": 0.6678,
-        "Capture_10pct": 0.4946,
-        "AccHR_10pct": 0.8491,
-        "MAE": 0.6219
+        "n": 3670,
+        "y114_share": 0.4398,
+        "Capture_10pct": 0.4604,
+        "AccHR_10pct": 0.9128,
+        "MAE": 0.6065
       },
       {
         "stratum": "moto_ge25",
-        "n": 2937,
-        "y114_share": 0.8848,
-        "Capture_10pct": 0.3896,
-        "AccHR_10pct": 0.9864,
-        "MAE": 1.2529
+        "n": 2789,
+        "y114_share": 0.9594,
+        "Capture_10pct": 0.3841,
+        "AccHR_10pct": 0.9928,
+        "MAE": 1.2182
       },
       {
         "stratum": "moto_lt25",
-        "n": 4165,
-        "y114_share": 0.1152,
-        "Capture_10pct": 0.0818,
-        "AccHR_10pct": 0.0863,
-        "MAE": 0.3395
+        "n": 1796,
+        "y114_share": 0.0406,
+        "Capture_10pct": 0.3622,
+        "AccHR_10pct": 0.2611,
+        "MAE": 0.2376
       }
     ],
     "note": "夜間／雨特徵多為 0；gt0 子集事故密度高但層內 Capture 較低。機車≥25% 占大多數答案年事故，層內排序仍非完美。"
   },
   "modeltruth_scorecard": {
-    "Capture_hsm_10pct": 0.550016,
-    "Capture_PSI_10pct": 0.547619,
-    "MAE_hsm_vs_y114": 0.717212,
-    "MAE_transfer_cal": 0.6072,
-    "MAE_urban": 0.720571,
-    "AccHR_10pct": 0.921238,
-    "top10_FP_rate": 0.0788,
-    "k_stored": 2.0,
-    "k_pearson_approx_1": 1.5032,
-    "budget_6800_lift_vs_hotspot": 1.1705,
-    "missed_y114_top10_share": 0.1463,
-    "legacy_over_hsm_ratio": 1.7902,
-    "spf_share_recommend": 0.0587,
-    "cmf_mean": 0.7574,
-    "mean_reduction_rate": 0.1656,
-    "mean_delta_hsm": 0.8171,
-    "moto_y114_share": 0.8848,
-    "moto_Capture_within": 0.3896,
-    "psi_positive_urban": 0.108244,
-    "psi_positive_recommend": 0.8615,
+    "Capture_hsm_10pct": 0.489933,
+    "Capture_PSI_10pct": 0.428092,
+    "MAE_hsm_vs_y114": 0.834078,
+    "MAE_transfer_cal": 0.8652,
+    "recommend_mean_delta_transfer_cal": 0.5908,
+    "recommend_mean_delta_ratio_transfer_cal": 0.963,
+    "budget_6800_jaccard_transfer_cal": 1.0,
+    "budget_6800_delta_ratio_transfer_cal": 0.9395,
+    "MAE_transfer_cal_segment": 0.7041,
+    "MAE_transfer_cal_intersection": 1.4299,
+    "MAE_urban": 0.846842,
+    "AccHR_10pct": 0.982571,
+    "top10_FP_rate": 0.0174,
+    "k_stored": 1.0483,
+    "k_pearson_approx_1": 1.6636,
+    "budget_6800_lift_vs_hotspot": 1.2966,
+    "missed_y114_top10_share": 0.1198,
+    "legacy_over_hsm_ratio": 1.0,
+    "spf_share_recommend": 0.0852,
+    "cmf_mean": 0.76,
+    "mean_reduction_rate": 0.1683,
+    "mean_delta_hsm": 0.6135,
+    "moto_y114_share": 0.9594,
+    "moto_Capture_within": 0.3841,
+    "psi_positive_urban": 0.309658,
+    "psi_positive_recommend": 0.6988,
     "has_aadt": false,
-    "note": "modeltruth 關鍵數字一覽；MAE_transfer_cal＝無答案年洩漏校正；Δ／PSI 為年化尺度。不以 R²。"
+    "has_p": true,
+    "has_cmf": true,
+    "has_cost": true,
+    "spf_constant": false,
+    "stored_eb_matches_hsm_legacy": true,
+    "C_x_train_all": 1.0,
+    "C_answer_year_eb_hsm": 0.9795,
+    "applies_C_x_to_spf": false,
+    "MAE_C_x_eb": 0.8343,
+    "MAE_C_x_delta": -0.0003,
+    "Capture_C_x_10pct": 0.489933,
+    "C_x_top10_jaccard": 1.0,
+    "note": "modeltruth 關鍵數字一覽；MAE_transfer_cal＝無答案年洩漏校正；Δ／PSI 為年化尺度；C_x 反事實見 MAE_C_x_*（未乘回正式 SPF）。不以 R²。",
+    "psi_definition": "EB_hsm_annual-mu",
+    "psi_positive_share": 0.3003,
+    "psi_obs_excess_positive_share": 0.6997,
+    "pack_model_honesty": {
+      "spf_constant": false,
+      "spf_facility_only": false,
+      "eb_collapses_to_history": false,
+      "label_year_in_train": false,
+      "predict_year_y115_empty": false,
+      "mu_nunique": 4585,
+      "mu_by_facility": [
+        {
+          "unit_type": "intersection",
+          "n": 1018,
+          "mu_mean": 3.2226,
+          "mu_nunique": 1018
+        },
+        {
+          "unit_type": "segment",
+          "n": 3567,
+          "mu_mean": 0.8669,
+          "mu_nunique": 3562
+        }
+      ],
+      "w_hsm_mean": 0.3039,
+      "Capture_pure_history_10pct": 0.49233,
+      "top10_jaccard_vs_history": 0.9564,
+      "has_p": true,
+      "has_cmf": true,
+      "has_cost": true,
+      "stored_eb_vs_half_blend_mae": 2.0861
+    },
+    "eb_collapses_to_history": false,
+    "spf_facility_only": false,
+    "label_year_in_train": false
   },
   "eb_transfer_calibration": {
     "fit": "EB(μ,y112) → y113；apply to EB_annual → y114",
-    "intercept": -0.2007,
-    "slope": 0.9859,
-    "MAE_raw_hsm": 0.7172,
-    "MAE_transfer_cal": 0.6072,
-    "MAE_improvement": 0.11,
-    "top10_jaccard_vs_raw": 0.9958,
-    "note": "無 114 洩漏的計數校正；斜率≈1 時近似平移。排序幾乎不變（不作推薦重排）；僅強化可解釋計數誤差。"
+    "intercept": 0.1179,
+    "slope": 0.9307,
+    "MAE_raw_hsm": 0.8341,
+    "MAE_transfer_cal": 0.8652,
+    "MAE_improvement": -0.0311,
+    "top10_jaccard_vs_raw": 1.0,
+    "clip_to_zero_share": 0.0,
+    "clip_to_zero_n": 0,
+    "note": "無 114 洩漏的計數校正；斜率≈1 時近似平移。排序幾乎不變（不作推薦重排）；僅強化可解釋計數誤差。EB_cal=max(a+b·EB,0)；負截距可能把低 EB 夾成 0。",
+    "by_facility": [
+      {
+        "facility": "segment",
+        "n": 3567,
+        "MAE_raw_hsm": 0.6579,
+        "MAE_transfer_cal": 0.7041,
+        "MAE_improvement": -0.0461,
+        "Capture_raw_10pct_within": 0.477,
+        "Capture_transfer_cal_10pct_within": 0.477,
+        "Capture_delta_within": 0.0,
+        "top10_jaccard_within": 1.0
+      },
+      {
+        "facility": "intersection",
+        "n": 1018,
+        "MAE_raw_hsm": 1.4512,
+        "MAE_transfer_cal": 1.4299,
+        "MAE_improvement": 0.0214,
+        "Capture_raw_10pct_within": 0.3794,
+        "Capture_transfer_cal_10pct_within": 0.3794,
+        "Capture_delta_within": 0.0,
+        "top10_jaccard_within": 1.0
+      }
+    ],
+    "facility_note": "依路段／路口分開檢查 transfer-cal 是否只修計數尺度、沒有靠單一設施池撐起全網改善。"
   },
   "moto_pool_prediction": {
-    "n": 2937,
-    "y114_share": 0.8848,
-    "Capture_10pct_within": 0.3896,
-    "AccHR_10pct_within": 0.9864,
-    "MAE_within": 1.2529,
+    "n": 2789,
+    "y114_share": 0.9594,
+    "Capture_10pct_within": 0.3841,
+    "AccHR_10pct_within": 0.9928,
+    "MAE_within": 1.2182,
     "note": "機車涉入≥25% 為永康主事故池；層內 Capture 低於全網混池屬預期（同質池更難拉開）。工法亦多對準此池。"
   },
   "sparse_feature_honesty": {
     "features": [
       {
         "feature": "pct_night",
-        "share_gt0": 0.0798,
-        "nunique": 65,
-        "mean_if_gt0": 0.2959
+        "share_gt0": 0.3357,
+        "nunique": 177,
+        "mean_if_gt0": 0.2859
       },
       {
         "feature": "pct_rain",
-        "share_gt0": 0.0765,
-        "nunique": 69,
-        "mean_if_gt0": 0.324
+        "share_gt0": 0.1996,
+        "nunique": 131,
+        "mean_if_gt0": 0.1968
       },
       {
         "feature": "pct_poor_sight",
-        "share_gt0": 0.0093,
-        "nunique": 20,
-        "mean_if_gt0": 0.3358
+        "share_gt0": 0.0358,
+        "nunique": 47,
+        "mean_if_gt0": 0.1725
       },
       {
         "feature": "near_school",
-        "share_gt0": 0.032,
+        "share_gt0": 0.034,
         "nunique": 2,
         "mean_if_gt0": 1.0
       },
       {
         "feature": "ped_phase",
-        "share_gt0": 0.0893,
+        "share_gt0": 0.0702,
         "nunique": 2,
         "mean_if_gt0": 1.0
       }
     ],
     "note": "夜間／雨等占比多數單元為 0（僅事故組成有紀錄時>0），不可當全時天氣曝露。μ_after／Δ 已改為年化 HSM，不再用混期儲存值。"
   },
-  "mu_after_scale_fix": "hsm_annual_not_legacy_stored",
-  "formula_audit_ok": true,
-  "mu_after_hsm_vs_stored_mean_abs": 3.2325,
-  "budget_delta_scale": "hsm_annual",
-  "psi_scale": "hsm_annual",
   "psi_zero_history_honesty": {
-    "y0_n": 3980,
+    "y0_n": 1642,
     "y0_psi_nonpositive_share": 1.0,
-    "y_pos_psi_positive_share": 0.2409,
+    "y_pos_psi_positive_share": 0.4679,
     "note": "年化 EB 下，零歷史點 PSI 恆≤0；篩選改善潛力應看有觀測且 PSI>0。"
   },
   "recommend_psi_enrichment": {
-    "n_recommend": 794,
-    "psi_positive_share_recommend": 0.8615,
-    "psi_positive_share_y_pos": 0.2409,
-    "psi_positive_share_all": 0.1059,
+    "n_recommend": 1441,
+    "psi_positive_share_recommend": 0.6988,
+    "psi_positive_share_y_pos": 0.4679,
+    "psi_positive_share_all": 0.3003,
     "note": "推薦池應遠高於全網 PSI>0 占比；代表改善清單對準超額期望，而非零歷史／SPF 偏低點。"
   },
   "screening_compare": {
-    "Capture_r_10pct": 0.550016,
-    "Capture_r_legacy_map_10pct": 0.550176,
-    "Capture_PSI_10pct": 0.547619,
-    "Capture_PSI_10pct_cases": 3427.0,
-    "overlap_r_psi_10pct": 0.974684,
+    "Capture_r_10pct": 0.489933,
+    "Capture_r_legacy_map_10pct": 0.489933,
+    "Capture_PSI_10pct": 0.428092,
+    "Capture_PSI_10pct_cases": 2679.0,
+    "overlap_r_psi_10pct": 0.671024,
     "top_r_median_length_m": 50.0,
-    "all_median_length_m": 81.79,
+    "all_median_length_m": 79.39,
     "score": "r_hsm=EB_annual/L；PSI=EB_annual−μ"
-  },
-  "formula_audit_data_prep": {
-    "n_segments": 7102,
-    "y_train_mismatch": 0,
-    "length_nonpositive": 0,
-    "cmf_missing": 6307,
-    "recommend_n": 794,
-    "pct_pedestrian_nonzero": 334,
-    "pct_poor_sight_nonzero": 66,
-    "freeway_recommend_n": 0,
-    "intersection_length_proxy_m": 50.0,
-    "intersection_n": 1018,
-    "leakage_note": "特徵／排序僅用 112–113；y_114 只作答案年驗證；y_114_f 複本已丟棄",
-    "length_note": "路口單元 length_m 固定 50m 代理（非實測幾何），r=EB/L 於路口為相對排序用；路段用 OSM 路長。",
-    "psi_scale": "hsm_annual",
-    "delta_scale": "hsm_annual",
-    "has_aadt": false,
-    "pct_night_gt0_share": 0.0798,
-    "pct_rain_gt0_share": 0.0765,
-    "sparse_feature_note": "夜間／雨占比多數為 0（僅事故組成有紀錄時>0），非氣象站全時曝露。"
-  },
-  "formula_audit_literature": {
-    "HSM_EB": "w=1/(1+k·μ·Y)；年化 EB=N_exp/Y；本專案 k=1/φ，Y=2",
-    "PSI": "PSI=EB_annual−μ＝HSM Part B Excess Expected with EB",
-    "CMF_typed": "μ_after=EB_annual·(1−p+p·CMF)",
-    "IOT_ref": "運研所混合車流／分流式指向線試辦相關事故約降 58%（示意對照，非直接代入 CMF）",
-    "CMF_moto_note": "機車待轉／左轉動線 CMF=0.75 為保守示意；Clearinghouse 左轉保護時相相關約 0.72–0.86（總事故／左轉事故，非機車專屬），故不以更高降幅虛抬 Δ。",
-    "CMF_signal_note": "新設號誌／停讓 CMF≈0.78 為市區示意；Clearinghouse 新設號誌／停標相關常見約 0.7–0.9（視設施與嚴重度），本專案取偏保守並乘適用占比 p。",
-    "CMF_ped_note": "行人停讓線／行人時相 CMF 示意約 0.7–0.8 但 p 常偏低（型態占比小），有效降幅＝p·(1−CMF) 不宜過度解讀。",
-    "disclaimer": "CMF 非臺南前後校正；僅供排序與量級溝通。"
   },
   "Capture_by_road_class": {
     "主要幹道": {
-      "n": 802,
+      "n": 647,
       "y114_total": 1131.0,
-      "Capture_r_10pct": 0.328912
+      "Capture_r_10pct": 0.374005
     },
     "交叉口": {
       "n": 1018,
       "y114_total": 3084.0,
-      "Capture_r_10pct": 0.374189
+      "Capture_r_10pct": 0.379377
     },
     "巷道／住區": {
-      "n": 4018,
+      "n": 2095,
       "y114_total": 1492.0,
-      "Capture_r_10pct": 0.38874
+      "Capture_r_10pct": 0.440349
     },
     "快速／聯外": {
       "n": 164,
@@ -1138,34 +1098,55 @@
       "Capture_r_10pct": 0.236364
     },
     "次要道路": {
-      "n": 1100,
+      "n": 661,
       "y114_total": 496.0,
-      "Capture_r_10pct": 0.497984
+      "Capture_r_10pct": 0.606855
     }
   },
   "modeltruth_consistency": {
     "formula_audit_ok": true,
-    "capture_hsm_vs_map_legacy_absdiff": 0.00016,
+    "formula_audit_detail": {
+      "psi_max_abs_err": 0.0,
+      "eb_legacy_max_abs_err": 0.0,
+      "mu_nunique": 4585,
+      "spf_constant": false,
+      "stored_eb_vs_half_blend_mae": 2.0861,
+      "n_checked": 4585,
+      "note": "formula_ok 要求：PSI 年化正確、儲存 eb≈HSM legacy 混期式、且 SPF μ 非全域常數。常數 μ／半半混合 eb＝專案包退化，非永康正式模型。"
+    },
+    "capture_hsm_vs_map_legacy_absdiff": 0.0,
     "facility_uses_r_hsm": true,
-    "severity_uses_r_hsm": true,
-    "mae_transfer_improves": true,
-    "recommend_psi_enriched": true,
+    "screening_uses_r_hsm": true,
+    "mae_transfer_improves": false,
+    "recommend_psi_enriched": false,
     "mean_delta_hsm_positive": true,
     "top10_flag_r_hsm": true,
-    "note": "全通過＝年化尺度與關鍵誠實條件一致；地圖 Capture 可與 HSM 略有差（混期 r）。",
-    "all_ok": true
+    "discloses_C_x_not_applied": true,
+    "spf_not_constant": true,
+    "eb_not_history_collapse": true,
+    "spf_not_facility_only": true,
+    "label_year_not_in_train": true,
+    "note": "全通過＝年化尺度與關鍵誠實條件一致；地圖 Capture 可與 HSM 略有差（混期 r）；C_x 已揭露且未偽稱已乘回 SPF；spf_not_constant＝μ 非全域常數；eb_not_history_collapse＝EB 排序未塌成純歷史；spf_not_facility_only＝μ 不是只靠路口／路段兩個常數；label_year_not_in_train＝y_train 未把 114 當訓練。",
+    "all_ok": false,
+    "required_keys": [
+      "formula_audit_ok",
+      "facility_uses_r_hsm",
+      "screening_uses_r_hsm",
+      "mae_transfer_improves",
+      "recommend_psi_enriched",
+      "mean_delta_hsm_positive",
+      "top10_flag_r_hsm",
+      "discloses_C_x_not_applied",
+      "spf_not_constant",
+      "eb_not_history_collapse",
+      "spf_not_facility_only",
+      "label_year_not_in_train"
+    ]
   },
   "top10_flag_honesty": {
-    "n_top10": 711,
-    "jaccard_vs_legacy_flag": 0.9944,
+    "n_top10": 459,
+    "jaccard_vs_legacy_flag": 1.0,
     "score": "r_hsm",
     "note": "in_model_top10 於載入時依 r_hsm 重算；與舊混期旗標 Jaccard 極高表示地圖標記幾乎不變。"
-  },
-  "prediction_scale": {
-    "eb_count": "hsm_annual",
-    "psi": "hsm_annual",
-    "delta": "hsm_annual",
-    "in_model_top10": "r_hsm",
-    "rank_model_hsm": true
   }
 }

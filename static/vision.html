@@ -11,9 +11,9 @@
     document.write('<base href="' + (window.APP_BASE ? window.APP_BASE + "/" : "/") + '">');
   })();
   </script>
-  <link rel="stylesheet" href="static/css/style.css?v=subpathFix1" />
-  <script src="static/js/base.js?v=subpathFix1"></script>
-  <script defer src="static/vendor/chart.umd.min.js?v=subpathFix1"></script>
+  <link rel="stylesheet" href="static/css/style.css?v=loopDbg1" />
+  <script src="static/js/base.js?v=loopDbg1"></script>
+  <script defer src="static/vendor/chart.umd.min.js?v=loopDbg1"></script>
 </head>
 <body>
   <div class="shell">
@@ -36,7 +36,7 @@
               <li>來源：YouTube 示範、本地模擬、上傳／影片連結即時分析。</li>
               <li>上傳模式會<strong>畫框＋HUD＋行駛線</strong>，並回報示意原因／建設缺口／對讀①改善。</li>
               <li>可寫入<strong>模擬通報</strong>（alerts/log.json），<b>不是真的 110／CCTV</b>。</li>
-              <li>主預測仍在版面①（NB＋EB）；本頁是延伸應用 demo。</li>
+              <li>主預測仍在版面①（跨區基準＋EB）；本頁是延伸應用 demo。</li>
             </ul>
           </details>
           <details open>
@@ -45,7 +45,7 @@
               <li><b>車輛／行人</b>：框＋中文類別＋#track_id＋信心（行人／汽機車／公車／卡車／腳踏車）</li>
               <li><b>指標 HUD</b>：L等級 S分數 P行人 C汽車 M機車 V載具 X衝突</li>
               <li><b>衝突</b>：粗紅框「衝突／事故」</li>
-              <li><b>行駛線</b>：跨影格軌跡＋箭頭；另產總軌跡圖（短片較清楚）</li>
+              <li><b>行駛線</b>：跨影格軌跡＋箭頭；車中心離開畫面即刪除該曲線（離場軌跡封存供原因分析）</li>
               <li><b>事故原因</b>：示意標籤（人車衝突、車－車交織、機車動線等）</li>
               <li><b>建設不足？</b>：可能相關／偏低＋說明（影像不能證明「就是建設不足」）</li>
               <li><b>如何改</b>：自動對讀①高風險／漏網路段改善建議</li>
@@ -108,7 +108,7 @@
             <summary>誠信與限制</summary>
             <ul class="muted algo-md">
               <li>原因／建設缺口／如何改＝<b>代理推論</b>，不是鑑定或司法結論。</li>
-              <li>非主模型：不能取代版面① 的 NB＋EB 排序。</li>
+              <li>非主模型：不能取代版面① 的跨區基準＋EB 排序。</li>
               <li>不連真實監視器／不真報案；演示用。</li>
               <li>單張靜圖軌跡很短；夜間／遮擋／低解析度可能漏檢。</li>
             </ul>
@@ -118,19 +118,19 @@
 
       <hr class="sep" />
       <p class="muted">延伸 demo｜非真實 CCTV／110</p>
-      <p class="muted">主預測請回版面① NB＋EB</p>
+      <p class="muted">主預測請回版面① 跨區基準＋EB</p>
     </aside>
     <main class="main">
       <div>
         <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
-        <p class="st-caption" id="brandSub">臺南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+        <p class="st-caption" id="brandSub">臺南市永康區｜特徵年：110–113（①不含答案年）｜①主作品 跨區基準＋EB｜回測見②</p>
       </div>
       <div>
         <h2 class="st-header">③ 影像風險與通報（延伸應用）</h2>
         <p class="st-caption" id="page3Scope">目前分析範圍｜YOLO 框／HUD／行駛線＋示意原因與①改善｜非真實 CCTV／110｜對讀①≠影片路口</p>
       </div>
       <div class="warn-box">
-        本頁為延伸 demo：YouTube／裁切／上傳分析皆為示意，不是目前縣市真實監視器。上傳模式可畫車輛與指標、行駛線，並回報示意事故原因、建設不足是否可能相關、對讀①如何改——皆為代理推論，非鑑定／司法結論。主預測請看① NB＋EB。
+        本頁為延伸 demo：YouTube／裁切／上傳分析皆為示意，不是目前縣市真實監視器。上傳模式可畫車輛與指標、行駛線，並回報示意事故原因、建設不足是否可能相關、對讀①如何改——皆為代理推論，非鑑定／司法結論。主預測請看① 跨區基準＋EB。
       </div>
 
       <section class="panel" id="overlayLegendPanel">
@@ -145,10 +145,10 @@
               <tr><th>項目</th><th>畫／寫什麼</th></tr>
             </thead>
             <tbody>
-              <tr><td>車輛／行人</td><td>框＋中文類別＋#track_id＋信心分數（行人／汽機車／公車／卡車／腳踏車）</td></tr>
+              <tr><td>車輛／行人</td><td>方框顏色固定：行人綠、汽車藍、機車橙、公車紫；衝突一律紅框。座標取整，同類重疊只留一格</td></tr>
               <tr><td>指標</td><td>畫面上 HUD：L等級 S分數 P行人 C汽車 M機車 V載具 X衝突</td></tr>
               <tr><td>衝突</td><td>粗紅框「衝突／事故」</td></tr>
-              <tr><td>行駛線</td><td>影片＝跨影格軌跡＋箭頭；靜圖＝方向箭頭＋衝突紅連線；另產總軌跡圖</td></tr>
+              <tr><td>行駛線</td><td>曲線顏色跟車種固定，終點貼車心；車中心離場即刪線</td></tr>
               <tr><td>事故原因</td><td>下方「事故分析與建設」示意標籤（人車衝突、車－車交織等）</td></tr>
               <tr><td>建設不足？</td><td>下方寫出可能相關／偏低＋說明（影像不能證明「就是建設不足」）</td></tr>
               <tr><td>如何改</td><td>下方對讀①高風險／漏網路段改善（例：西勢路→機車待轉區／左轉動線）</td></tr>
@@ -178,7 +178,7 @@
         <div class="tab-bar" role="tablist">
           <button type="button" class="tab active" data-mode="yt">YouTube 線上示範</button>
           <button type="button" class="tab" data-mode="local">播放本地模擬影片</button>
-          <button type="button" class="tab" data-mode="upload">上傳／單圖／連結分析</button>
+          <button type="button" class="tab" data-mode="upload" hidden>上傳／單圖／連結分析</button>
           <button type="button" class="tab" data-mode="public">公開直播監視</button>
           <button type="button" class="tab" data-mode="cam">Webcam 即時</button>
         </div>
@@ -210,11 +210,18 @@
               <input id="rtsp" type="text" placeholder="/media/clip_accident.mp4 或 rtsp://192.168.…" value="/media/clip_accident.mp4" />
             </label>
             <p class="muted">Webcam 僅 localhost／HTTPS 可用。RTSP 有連線上限與閒置自動停止；無真機請用本機 mp4 模擬。</p>
-            <div id="liveConflictLog" class="detail-body" style="max-height:220px;overflow:auto;margin-top:0.5rem">
+            <div id="liveConflictLog" class="detail-body" style="max-height:120px;overflow:auto;margin-top:0.5rem">
               <p class="muted">衝突 log 會顯示於此（同組車數秒內只記一次）</p>
+            </div>
+            <div style="margin-top:0.55rem">
+              <div class="muted" style="margin-bottom:0.25rem">各車像素速度（px/s）｜馬路像素格</div>
+              <div id="liveSpeedPanel" class="detail-body" style="max-height:200px;overflow:auto">
+                <p class="muted">開始即時分析後顯示各車速度與格位（無地面座標，非 km/h）</p>
+              </div>
             </div>
           </div>
         </div>
+        <p class="muted" id="speedNoteHint" style="margin-top:0.45rem">YouTube 示範請播右側<strong>未標註原片</strong>後按開始：會在馬路帶畫像素格，並標各車像素速度。</p>
       </section>
 
       <section class="panel">
@@ -233,7 +240,7 @@
           <div class="panel-head">
             <div class="eyebrow">YouTube</div>
             <h2>路口三級示範</h2>
-            <p class="desc">嚴重→高／中等→中／輕微→低</p>
+            <p class="desc">嚴重→高／中等→中／輕微→低｜馬路面像素格對標＋各車像素速度</p>
           </div>
           <div class="checks" style="grid-template-columns: repeat(3, 1fr);">
             <label><input type="radio" name="sev" value="高" /> 嚴重→高</label>
@@ -301,10 +308,10 @@
           <div class="info-box" id="clipsNote">載入裁切資訊…</div>
           <div class="detail-body" id="riskReportBox" style="margin-top:0.5rem"></div>
           <div class="duo" id="clipCards" style="margin-top:0.75rem;grid-template-columns:repeat(3,minmax(0,1fr))"></div>
-          <p class="muted" style="margin-top:0.5rem">圖例：綠＝行人｜紅／藍＝汽車｜橙＝機車｜紫／黃＝公車／腳踏車｜粗紅＝衝突／事故｜彩色線＝行駛軌跡</p>
+          <p class="muted" style="margin-top:0.5rem">圖例：綠＝行人｜紅／藍＝汽車｜橙＝機車｜紫／黃＝公車／腳踏車｜粗紅＝衝突／事故｜彩色線＝行駛軌跡（車中心離場即刪線）</p>
           <div id="localTrajBox" style="display:none;margin-top:0.65rem"></div>
           <div id="localBeforeAfterBox" style="margin-top:0.65rem">
-            <p class="muted">載入事故前／後軌跡對比中…（首次較久）</p>
+            <p class="muted">切換至此模式後會載入事故前／後軌跡對比（首次需跑 YOLO，可能數十秒）。</p>
           </div>
           <button class="btn" id="btnAlertClip" type="button">依「事故中」最高風險模擬通報</button>
           <p class="muted" id="alertMsgClip">只寫 alerts/log.json，非真 110</p>
@@ -467,9 +474,9 @@
     </main>
   </div>
 
-  <script src="static/js/api.js?v=yoloLive1"></script>
-  <script src="static/js/p3.js?v=yoloLive1"></script>
-  <script src="static/js/agent.js?v=yoloLive1"></script>
+  <script src="static/js/api.js?v=loopDbg1"></script>
+  <script src="static/js/p3.js?v=loopDbg1"></script>
+  <script src="static/js/agent.js?v=loopDbg1"></script>
 </body>
 </html>
 

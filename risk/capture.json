@@ -1,30 +1,63 @@
 {
-  "model_used": "nb+lgbm",
-  "phi_train_only": 0.5,
-  "n_segments": 7102,
-  "Capture_model_10pct": 0.5502,
-  "Capture_hotspot112_10pct": 0.5284,
-  "Capture_hotspot113_10pct": 0.532,
-  "Capture_pure_model_10pct": 0.4615,
-  "Capture_pure_history_10pct": 0.55,
-  "Capture_random_10pct_mean": 0.1013,
-  "length_coverage_model_10pct": 0.0803,
-  "n_units_10pct": 711,
-  "Capture_model_20pct": 0.7232,
-  "Capture_hotspot112_20pct": 0.6927,
-  "Capture_hotspot113_20pct": 0.6989,
-  "Capture_pure_model_20pct": 0.596,
-  "Capture_pure_history_20pct": 0.7231,
-  "Capture_random_20pct_mean": 0.1973,
-  "length_coverage_model_20pct": 0.185,
-  "n_units_20pct": 1421,
-  "Capture_model_30pct": 0.8188,
-  "Capture_hotspot112_30pct": 0.7872,
-  "Capture_hotspot113_30pct": 0.7843,
-  "Capture_pure_model_30pct": 0.7621,
-  "Capture_pure_history_30pct": 0.8207,
-  "Capture_random_30pct_mean": 0.3035,
-  "length_coverage_model_30pct": 0.2892,
-  "n_units_30pct": 2131,
-  "disclaimer": "Capture 不是分類準確率，而是「用某種排序取前 k%」能捕捉多少實際（114）傷亡事故。114 是答案 y，不能再當一條排序線（否則用答案評答案）。"
+  "model_version": "v2",
+  "model_used": "跨區環境基準＋EB",
+  "phi_train_only": 0.9539466475874748,
+  "n_segments": 4585,
+  "train_years": [
+    "110",
+    "111",
+    "112",
+    "113"
+  ],
+  "train_label": "110–113",
+  "rank_basis": "per_site",
+  "Capture_model_10pct": 0.4899,
+  "Capture_hotspot112_10pct": 0.4536,
+  "Capture_hotspot113_10pct": 0.4675,
+  "Capture_pure_model_10pct": 0.4049,
+  "Capture_pure_history_10pct": 0.4923,
+  "Capture_random_10pct_mean": 0.1,
+  "length_coverage_model_10pct": 0.0886,
+  "n_units_10pct": 459,
+  "ci95_model_10pct": [
+    0.4556,
+    0.5232
+  ],
+  "ci95_model_minus_hotspot113_10pct": [
+    0.0014,
+    0.0419
+  ],
+  "Capture_model_20pct": 0.6916,
+  "Capture_hotspot112_20pct": 0.6491,
+  "Capture_hotspot113_20pct": 0.6579,
+  "Capture_pure_model_20pct": 0.5952,
+  "Capture_pure_history_20pct": 0.6879,
+  "Capture_random_20pct_mean": 0.2,
+  "length_coverage_model_20pct": 0.1904,
+  "n_units_20pct": 917,
+  "ci95_model_20pct": [
+    0.6669,
+    0.7153
+  ],
+  "ci95_model_minus_hotspot113_20pct": [
+    0.016,
+    0.0497
+  ],
+  "Capture_model_30pct": 0.8159,
+  "Capture_hotspot112_30pct": 0.7653,
+  "Capture_hotspot113_30pct": 0.7668,
+  "Capture_pure_model_30pct": 0.7255,
+  "Capture_pure_history_30pct": 0.8119,
+  "Capture_random_30pct_mean": 0.3,
+  "length_coverage_model_30pct": 0.2953,
+  "n_units_30pct": 1376,
+  "ci95_model_30pct": [
+    0.7967,
+    0.8327
+  ],
+  "ci95_model_minus_hotspot113_30pct": [
+    0.0351,
+    0.0631
+  ],
+  "disclaimer": "Capture 不是分類準確率，而是「用某種排序取前 k%」能捕捉多少實際（114）傷亡事故。114 是答案 y，不能再當一條排序線（否則用答案評答案）。雙向道路只算一次；同分取期望值。"
 }

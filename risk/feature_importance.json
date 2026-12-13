@@ -1,77 +1,77 @@
 {
   "method": "lightgbm_gain",
-  "n_units": 7102,
+  "n_units": 4585,
   "features": [
     {
       "name": "pct_motorcycle",
-      "importance": 1370.0
-    },
-    {
-      "name": "pct_car",
-      "importance": 1237.0
-    },
-    {
-      "name": "pct_rain",
-      "importance": 550.0
-    },
-    {
-      "name": "pct_no_signal",
-      "importance": 538.0
-    },
-    {
-      "name": "pct_intersection",
-      "importance": 514.0
+      "importance": 951.0
     },
     {
       "name": "pct_night",
-      "importance": 504.0
+      "importance": 838.0
     },
     {
-      "name": "bearing",
-      "importance": 401.0
+      "name": "pct_car",
+      "importance": 803.0
     },
     {
-      "name": "speed_median",
-      "importance": 318.0
+      "name": "pct_rain",
+      "importance": 696.0
     },
     {
-      "name": "degree_proxy",
-      "importance": 268.0
+      "name": "pct_intersection",
+      "importance": 597.0
     },
     {
-      "name": "ix_density_per_km",
-      "importance": 171.0
-    },
-    {
-      "name": "oneway",
-      "importance": 69.0
-    },
-    {
-      "name": "is_intersection_unit",
-      "importance": 31.0
-    },
-    {
-      "name": "ped_phase",
-      "importance": 24.0
-    },
-    {
-      "name": "near_school",
-      "importance": 5.0
+      "name": "pct_no_signal",
+      "importance": 515.0
     },
     {
       "name": "pct_pedestrian",
-      "importance": 0.0
+      "importance": 512.0
+    },
+    {
+      "name": "bearing",
+      "importance": 286.0
+    },
+    {
+      "name": "speed_median",
+      "importance": 230.0
+    },
+    {
+      "name": "ix_density_per_km",
+      "importance": 221.0
     },
     {
       "name": "pct_poor_sight",
+      "importance": 155.0
+    },
+    {
+      "name": "degree_proxy",
+      "importance": 126.0
+    },
+    {
+      "name": "is_intersection_unit",
+      "importance": 37.0
+    },
+    {
+      "name": "oneway",
+      "importance": 33.0
+    },
+    {
+      "name": "near_school",
+      "importance": 0.0
+    },
+    {
+      "name": "ped_phase",
       "importance": 0.0
     }
   ],
   "top5": [
     "pct_motorcycle",
+    "pct_night",
     "pct_car",
     "pct_rain",
-    "pct_no_signal",
     "pct_intersection"
   ],
   "note": "以全體單元計算；只表示模型重視什麼（相關），不能說「夜間導致事故」。"

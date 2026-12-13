@@ -45,9 +45,9 @@
     const sub = document.getElementById("page2Scope");
     if (sub) sub.textContent = scope;
     const prove = document.getElementById("proveTitle");
-    if (prove) prove.textContent = `${scope}回測證明｜112–113 預測 × 114 真實事故`;
+    if (prove) prove.textContent = `${scope}回測證明｜${(meta && meta.train_label) || "112–113"} 預測 × 114 真實事故`;
     const predLab = document.getElementById("comparePredLabel");
-    if (predLab) predLab.innerHTML = `<strong>左：112–113 預測</strong><span>對照 114</span>`;
+    if (predLab) predLab.innerHTML = `<strong>左：${(meta && meta.train_label) || "112–113"} 預測</strong><span>對照 114</span>`;
     const realLab = document.getElementById("compareRealLabel");
     if (realLab) realLab.innerHTML = `<strong>右：114 真實事故</strong><span class="chip magenta">答案年</span>`;
   }
@@ -934,8 +934,7 @@
         }
       : null;
     readSelected();
-    const before = await api(flowQs("before"));
-    const after = await api(flowQs("after"));
+    const [before, after] = await Promise.all([api(flowQs("before")), api(flowQs("after"))]);
     cachedFlowBefore = before;
     cachedFlowAfter = after;
     if (!document.getElementById("buildPlaces").options.length && before.places) {
@@ -1070,7 +1069,7 @@
       <div class="metric-row">
         <div class="metric"><div class="k">預測 EB（左）</div><div class="v" style="font-size:1.05rem">${eb}</div></div>
         <div class="metric"><div class="k">風險 r（左）</div><div class="v" style="font-size:1.05rem">${r}</div></div>
-        <div class="metric"><div class="k">訓練 112／113</div><div class="v" style="font-size:1.05rem">${y112}／${y113}</div></div>
+        <div class="metric"><div class="k">訓練 ${(meta && meta.train_label) || "112–113"}</div><div class="v" style="font-size:1.05rem">${(predP || realP || {}).train_counts || `${y112}／${y113}`}</div></div>
         <div class="metric"><div class="k">114 真實（右）</div><div class="v" style="font-size:1.05rem">${y114}</div></div>
       </div>
       <p>可能原因：${reason}</p>
@@ -1079,6 +1078,7 @@
   }
 
   function redrawCompareMaps() {
+    if (!mapPred || !map114) return;
     const small = { sizeMode: "small" };
     renderHeatPoints(mapPred, comparePredPts, "模型預期風險", onCompareClick, compareFocusId, small);
     renderHeatPoints(map114, compareRealPts, "114 年件數（真實）", onCompareClick, compareFocusId, small);
@@ -1161,10 +1161,14 @@
 
   async function initCompare() {
     // 左：112–113 預測；右：114 真實（兩邊點資料都帶 y_114 供對照）
-    const pred = await api("/api/map?layer=" + encodeURIComponent("模型預期風險") + "&limit=320");
-    const real = await api(
-      "/api/map?layer=" + encodeURIComponent("114 年件數（真實）") + "&limit=320&allow_114=true"
-    );
+    if (!mapPred || !map114) {
+      mapPred = mapPred || createBaseMap("mapPred", meta.center, meta.bounds, { light: true });
+      map114 = map114 || createBaseMap("map114", meta.center, meta.bounds, { light: true });
+    }
+    const [pred, real] = await Promise.all([
+      api("/api/map?layer=" + encodeURIComponent("模型預期風險") + "&limit=280"),
+      api("/api/map?layer=" + encodeURIComponent("114 年件數（真實）") + "&limit=280&allow_114=true"),
+    ]);
     comparePredPts = pred.points || [];
     compareRealPts = real.points || [];
     // 左圖若缺 y_114，用右圖同點補上，方便兩邊對照
@@ -1186,7 +1190,7 @@
 
     const curve = await api("/api/capture-curve");
     const labels = curve.rows.map((r) => r.pct);
-    new Chart(document.getElementById("capChart"), {
+    drawChart("capChart", {
       type: "line",
       data: {
         labels,
@@ -1210,7 +1214,7 @@
       `@10%：模型 ${r0.model}%｜112 ${r0.hot112}%｜113 ${r0.hot113}%｜隨機 ${r0.random}%。${curve.note || ""}`;
 
     const sc = await api("/api/scatter-top10");
-    new Chart(document.getElementById("scatterChart"), {
+    drawChart("scatterChart", {
       type: "scatter",
       data: {
         datasets: [{
@@ -1222,7 +1226,7 @@
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          x: { title: { display: true, text: "預測 EB（112–113）" } },
+          x: { title: { display: true, text: `預測 EB（${(meta && meta.train_label) || "112–113"}）` } },
           y: { title: { display: true, text: "114 真實件數" } },
         },
       },
@@ -1240,7 +1244,7 @@
       ...((rs.points || []).map((p) => Number(p.eb) || 0)),
       1
     );
-    new Chart(document.getElementById("residChart"), {
+    drawChart("residChart", {
       type: "scatter",
       data: {
         datasets: [
@@ -1335,7 +1339,7 @@
     const ebMeans = bins.map((b) => Number(b.eb_mean) || 0);
     const yMeans = bins.map((b) => Number(b.y114_mean) || 0);
     const diagMax = Math.max(0.5, ...ebMeans, ...yMeans);
-    new Chart(document.getElementById("calibChart"), {
+    drawChart("calibChart", {
       type: "scatter",
       data: {
         datasets: [
@@ -1405,7 +1409,9 @@
 
   async function init() {
     meta = await api("/api/meta");
+    window.TRAIN_LABEL = meta.train_label;
     if (meta.caption) document.getElementById("brandSub").textContent = meta.caption;
+    document.querySelectorAll("[data-train-label]").forEach((el) => { el.textContent = meta.train_label || "112–113"; });
     applyPlaceLabels();
     const c = meta.capture || {};
     const sens = meta.sensitivity?.at_10pct || {};
@@ -1419,7 +1425,7 @@
       <div class="metric">
         <div class="k">漏網主案例</div>
         <div class="v" style="font-size:1rem">${meta.missed?.place || "漏網案例"}</div>
-        <p class="muted" style="margin-top:0.3rem">114 ${meta.missed?.y_114 ?? "—"} 件｜機車 ${meta.missed?.pct_motorcycle ?? "—"}%</p>
+        <p class="muted" style="margin-top:0.3rem">${meta.train_label || "訓練期"} 逐年 ${meta.missed?.train_counts ?? "—"} 件｜機車 ${meta.missed?.pct_motorcycle ?? "—"}%</p>
       </div>`;
     const sensBox = document.getElementById("sensMetrics");
     if (sensBox) {
@@ -1437,11 +1443,16 @@
       <div class="metric"><div class="k">隨機@10%</div><div class="v">${pct(c.Capture_random_10pct_mean)}</div></div>
       <div class="metric"><div class="k">路長覆蓋</div><div class="v">${pct(c.length_coverage_model_10pct)}</div></div>`;
 
+    // 首屏先建車流圖；回測證明圖＋圖表延後到捲近時再載
     mapBefore = createBaseMap("mapBefore", meta.center, meta.bounds);
-    mapAfter = createBaseMap("mapAfter", meta.center, meta.bounds);
-    mapPred = createBaseMap("mapPred", meta.center, meta.bounds);
-    map114 = createBaseMap("map114", meta.center, meta.bounds);
+    mapAfter = createBaseMap("mapAfter", meta.center, meta.bounds, { light: true });
     applyFlowView();
+    let compareBooted = false;
+    const bootCompare = () => {
+      if (compareBooted) return;
+      compareBooted = true;
+      initCompare().catch(console.error);
+    };
 
     function formatBudgetWan(v) {
       const n = Number(v) || 0;
@@ -1462,7 +1473,13 @@
     document.getElementById("tier").addEventListener("input", onTier);
     document.getElementById("tier").addEventListener("change", onTier);
     syncTierLabel();
-    document.getElementById("flowView").addEventListener("change", () => {
+    document.getElementById("flowView").addEventListener("change", (e) => {
+      // 助手／導覽改的是隱藏選單，單選鈕要跟著亮
+      document.querySelectorAll("#flowViewRadios label").forEach((lab) => {
+        const input = lab.querySelector("input");
+        input.checked = input.value === e.target.value;
+        lab.classList.toggle("active", input.checked);
+      });
       applyFlowView();
     });
     document.querySelectorAll('input[name="flowView"]').forEach((el) => {
@@ -1488,8 +1505,37 @@
     if (timeEl) timeEl.addEventListener("change", onScenario);
     if (weatherEl) weatherEl.addEventListener("change", onScenario);
 
-    await loadBudgetDefaults();
-    await initCompare();
+    try {
+      await loadBudgetDefaults();
+    } catch (e) {
+      console.error("loadBudgetDefaults", e);
+      const fm = document.getElementById("flowMetrics");
+      if (fm) {
+        fm.innerHTML = `<p class="muted">車流／預算預設載入失敗，可稍後按「重新載入預算」。</p>`;
+      }
+    }
+    // 回測證明／圖表：進可視區再載，加快首屏
+    const prove = document.getElementById("proveTitle") || document.getElementById("mapPred");
+    if (prove && "IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            bootCompare();
+            io.disconnect();
+          }
+        },
+        // 上方邊界放很大：直接跳到頁尾（End 鍵／拖捲軸）越過標題時也要載入
+        { root: document.querySelector(".main"), rootMargin: "100000px 0px 160px 0px" }
+      );
+      io.observe(prove);
+    } else {
+      setTimeout(bootCompare, 900);
+    }
+    // 導覽／助手可偵測：②核心車流已就緒（回測圖表背景載）
+    window.__p2Ready = true;
+    try {
+      document.dispatchEvent(new CustomEvent("p2-ready"));
+    } catch (_) {}
   }
 
   window.applyAgentActions = async function applyAgentActions(actions) {
@@ -1505,7 +1551,8 @@
       if (a.type === "set_flow_view" && a.view) {
         const fv = document.getElementById("flowView");
         if (fv) {
-          fv.value = a.view;
+          fv.value = a.view === "compare" ? "duo" : a.view;
+          if (!fv.value) fv.value = "before";
           fv.dispatchEvent(new Event("change"));
         }
       }
@@ -1572,6 +1619,12 @@
 
   init().catch((e) => {
     console.error(e);
-    alert("載入失敗，請確認 FastAPI 已啟動於 :8000");
+    const box = document.getElementById("capMetrics") || document.getElementById("flowMetrics");
+    if (box) {
+      box.innerHTML =
+        `<p class="warn-box" style="margin:0">部分資料載入失敗（${escHtml(e.message || e)}）。請確認 FastAPI :8000，或按「重新載入預算」再試；地圖／數字可能仍可用。</p>`;
+    } else {
+      console.warn("頁面②載入失敗", e);
+    }
   });
 })();

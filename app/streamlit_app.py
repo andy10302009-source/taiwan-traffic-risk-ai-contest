@@ -43,6 +43,7 @@ def main():
     )
     _inject_no_black_flash_css()
     st.title("臺南路口風險與改善排序系統")
+    st.warning("此舊版介面已停用：公式說明停在舊模型。請改用 FastAPI 新網站。")
 
     df, capture, missed, budgets, versions, snap = load_data()
     st.caption(

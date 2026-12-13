@@ -1,11 +1,11 @@
 {
   "at_10pct": {
-    "EB_r": 0.5502,
-    "hotspot_112": 0.5284,
-    "hotspot_113": 0.532,
-    "pure_model": 0.4615,
-    "pure_history": 0.55,
-    "random": 0.1013
+    "EB_r": 0.4899,
+    "hotspot_112": 0.4536,
+    "hotspot_113": 0.4675,
+    "pure_model": 0.4049,
+    "pure_history": 0.4923,
+    "random": 0.1
   },
-  "note": "比較 112／113 熱點、純模型、EB 與隨機的 Capture@10%；皆以 114 為答案。"
+  "note": "比較 112／113 熱點、純環境基準、EB、四年歷史與隨機的 Capture@10%；皆以 114 為答案。"
 }

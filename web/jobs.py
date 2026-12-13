@@ -39,13 +39,29 @@ def start_city_run(
     city = get_city_by_id(city_id)
     if not city:
         raise ValueError(f"未知縣市：{city_id}")
-    train_years = [str(y) for y in (train_years or ["112", "113", "114"])]
+    if not (district or "").strip():
+        from web.projects import list_rows
+
+        if not (project_id and any(r.get("enabled") for r in list_rows(project_id, "accidents"))):
+            raise ValueError("請先選一個行政區再計算。整個縣市的路網太大，會等很久。")
+    train_years = [str(y) for y in (train_years or ["112", "113"])]
     predict_year = str(predict_year or "115")
 
     if project_id:
-        from web.projects import read_manifest
+        from web.projects import pack_ready, read_manifest
 
+        with _LOCK:
+            busy = any(j["project_id"] == project_id and j["status"] == "running" for j in _JOBS.values())
+        if busy:
+            raise ValueError("此專案正在計算中，請等完成後再試")
         man = read_manifest(project_id)
+        # 已算好的專案若屬於別的縣市／行政區，另開新專案，避免覆寫原成果
+        if pack_ready(project_id) and (
+            str(man.get("city_id") or "") != city_id or str(man.get("district") or "") != (district or "")
+        ):
+            project_id = None
+
+    if project_id:
         man["type"] = "city_run"
         man["city_id"] = city_id
         man["train_years"] = train_years
@@ -56,7 +72,7 @@ def start_city_run(
         pid = project_id
     else:
         man = create_project(
-            name or f"{city.get('label')} 計算",
+            name or f"{city.get('label')}{district or ''}_計算",
             type_="city_run",
             city_id=city_id,
             train_years=train_years,

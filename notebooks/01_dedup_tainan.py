@@ -1,9 +1,10 @@
-"""α1：讀警政 112–114 CSV，篩臺南、去重、座標 QC、鎖定行政區（可重跑）。"""
+"""α1：讀警政 110–114 資料（110、111 直接讀 ZIP），篩臺南、去重、座標 QC、鎖定行政區（可重跑）。"""
 
 from __future__ import annotations
 
 import json
 import re
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "raw"
+YEARS = ("110", "111", "112", "113", "114")
 CLEAN = ROOT / "clean"
 DOCS = ROOT / "docs"
 CLEAN.mkdir(exist_ok=True)
@@ -57,6 +59,15 @@ def district_from_place(place: object) -> str:
 def load_year(year: str) -> pd.DataFrame:
     folder = RAW / f"npa_{year}"
     frames = []
+    if not folder.exists():
+        with zipfile.ZipFile(RAW / f"npa_{year}_casualty.zip") as z:
+            for name in sorted(n for n in z.namelist() if "交通事故資料" in n):
+                df = pd.read_csv(z.open(name), encoding="utf-8-sig", low_memory=False)
+                df = df[df["發生地點"].astype(str).str.contains("臺南|台南", na=False)].copy()
+                df["發生地點"] = df["發生地點"].str.replace("台南", "臺南", regex=False)
+                df["source_file"], df["a_class"] = name, "A1" if "A1" in name else "A2"
+                frames.append(df)
+        return pd.concat(frames, ignore_index=True).assign(roc_year=year)
     for csv in sorted(folder.glob("*.csv")):
         if csv.name in {"file.csv", "manifest.csv", "schema-file.csv"}:
             continue
@@ -89,7 +100,7 @@ def flag_coords(df: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     parts = []
-    for y in ("112", "113", "114"):
+    for y in YEARS:
         print(f"loading {y}...")
         parts.append(load_year(y))
     raw = pd.concat(parts, ignore_index=True)
@@ -225,7 +236,7 @@ def main() -> None:
     by_year = cases.groupby("roc_year").size().to_dict()
     a1_n = int(cases["is_a1"].sum())
     a2_n = int((cases["is_a1"] == 0).sum())
-    train = cases[cases["roc_year"].isin(["112", "113"])]
+    train = cases[cases["roc_year"].isin(["110", "111", "112", "113"])]
     dist_counts = train.groupby("district").size().sort_values(ascending=False)
     locked = dist_counts.index[0]
     if locked == "其他" and len(dist_counts) > 1:
@@ -259,7 +270,7 @@ def main() -> None:
         "",
         "## 去重前後件數（評審品質證據）",
         "",
-        f"- 原始檔列數（A1/A2 合併）：**{n_raw_all:,}**",
+        f"- 原始檔列數（A1/A2 合併；110、111 年只計臺南列）：**{n_raw_all:,}**",
         f"- 篩「發生地點含臺南」後：**{n_tainan_raw:,}** 列",
         f"- 去重後案件數：**{n_dedup:,}** 案",
         f"- 去重規則（可重跑腳本 `notebooks/01_dedup_tainan.py`）：日期＋時間＋事故類別＋經緯度小數五位",
@@ -292,12 +303,12 @@ def main() -> None:
         "| 年度 | 案件數 |",
         "| --- | ---: |",
     ]
-    for y in ("112", "113", "114"):
+    for y in YEARS:
         quality.append(f"| {y} | {by_year.get(y, 0):,} |")
 
     quality += [
         "",
-        "## 112–113 去重後行政區排名（前 10）",
+        "## 110–113 去重後行政區排名（前 10）",
         "",
         "| 排名 | 行政區 | 案件數 |",
         "| ---: | --- | ---: |",
@@ -309,12 +320,12 @@ def main() -> None:
         "",
         f"## 鎖定行政區：**{locked}**",
         "",
-        "依 112–113 去重後案件數最高者鎖定。",
+        "依 110–113 去重後案件數最高者鎖定。",
         "",
     ]
     (DOCS / "quality_report.md").write_text("\n".join(quality), encoding="utf-8")
     (DOCS / "locked_district.md").write_text(
-        f"# 鎖定行政區\n\n**{locked}**\n\n去重後 112–113 案件數：{int(dist_counts.loc[locked]):,}\n",
+        f"# 鎖定行政區\n\n**{locked}**\n\n去重後 110–113 案件數：{int(dist_counts.loc[locked]):,}\n",
         encoding="utf-8",
     )
     print(f"locked district: {locked}")

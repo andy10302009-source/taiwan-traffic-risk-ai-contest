@@ -17,6 +17,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from web.cities import get_active_city, get_city_by_id, list_cities, list_districts, set_active_city
@@ -36,6 +37,7 @@ from web.data_loader import (
 from web import agent as risk_agent
 from web import jobs as city_jobs
 from web import projects as user_projects
+from web import visitor
 
 STATIC = ROOT / "static"
 MODELS = ROOT / "models"
@@ -148,7 +150,10 @@ class _StaticCacheMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
         path = request.url.path or ""
-        if "/static/" in path:
+        if "/api/" in path:
+            # 內容依訪客選的縣市而不同，中途的代理與瀏覽器都不可留存
+            response.headers.setdefault("Cache-Control", "no-store")
+        elif "/static/" in path:
             if any(path.endswith(ext) for ext in (".js", ".css", ".woff2", ".png", ".jpg", ".svg")):
                 response.headers.setdefault("Cache-Control", "public, max-age=86400")
         elif response.headers.get("content-type", "").startswith("text/html"):
@@ -162,6 +167,7 @@ class _StaticCacheMiddleware(BaseHTTPMiddleware):
 app.add_middleware(_PrefixHtmlMiddleware)
 app.add_middleware(_StaticCacheMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500)
+app.add_middleware(visitor.VisitorMiddleware)  # 最外層：每位訪客各自的縣市選擇
 
 YT_DEMOS = [
     {
@@ -315,6 +321,10 @@ def meta():
         center, bounds = proj.get("center") or center, proj.get("bounds") or bounds
         if picked and district_name and picked != district_name:
             pending_note = f"⚠{city_label}{picked}尚未計算，目前顯示{district_name}"
+    if b.get("n_orphan"):
+        pending_note = "｜".join(
+            x for x in (pending_note, f"⚠伺服器資料檔版本不一致（{b['n_orphan']} 個單元對不到路網），數字僅供參考") if x
+        )
     metrics_live = live.get("metrics") or {}
     honesty = metrics_live.get("pack_model_honesty") or {}
     llc = metrics_live.get("label_leak_counterfactual") or {}
@@ -464,7 +474,8 @@ def api_set_city(body: CityIn):
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-    clear_bundle_cache()
+    if visitor.state() is None:  # 網頁訪客各有自己的快取，切換時不必清掉別人的
+        clear_bundle_cache()
     return {
         "ok": True,
         "city": city,
@@ -579,7 +590,8 @@ def api_set_project(body: ProjectActiveIn):
                 set_active_city(cid, allow_unready=True, district=dist)
             except ValueError:
                 pass
-    clear_bundle_cache()
+    if visitor.state() is None:  # 網頁訪客各有自己的快取，切換時不必清掉別人的
+        clear_bundle_cache()
     return {"ok": True, "project": proj, "city": get_active_city()}
 
 
@@ -1479,91 +1491,124 @@ def _draw_traj_overlays(
     trail_colors: list,
     title: str,
     conflict_ids: set[int] | None = None,
+    frame_size: tuple[int, int] | None = None,
 ) -> None:
-    """影格／總圖共用：跨影格軌跡；衝突車用粗紅線＋「衝突車」標示。"""
+    """影格／總圖共用：跨影格軌跡；衝突車用粗紅線＋「衝突車」標示。
+
+    中心已離開畫面的曲線不畫（與 prune 策略一致）。
+    """
     import cv2
+    import numpy as np
+
+    from web.vision_trails import (
+        CONFLICT_BGR,
+        CONFLICT_TRAIL_THICK,
+        TRAIL_THICK,
+        center_outside_frame,
+        class_bgr,
+        smooth_centers,
+    )
 
     conflict_ids = set(conflict_ids or [])
     # 先從框衝突補 track_id
     for _a, _b, _k, ids in _conflict_center_pairs(boxes):
         conflict_ids |= ids
 
+    if frame_size is None:
+        fh, fw = img.shape[:2]
+    else:
+        fw, fh = int(frame_size[0]), int(frame_size[1])
+
+    def _trail_drawable(pts) -> bool:
+        if not pts or len(pts) < 2:
+            return False
+        cx, cy = pts[-1]
+        return not center_outside_frame(cx, cy, fw, fh)
+
     # 跨影格軌跡（一般車）
     drew_track = False
     for tid, pts in trails.items():
-        if len(pts) < 2:
+        if not _trail_drawable(pts):
             continue
         if trail_cls.get(tid) not in VEHICLE_CLS and trail_cls.get(tid) != "person":
             continue
         if tid in conflict_ids:
             continue  # 衝突車稍後加粗畫
-        col = trail_colors[tid % len(trail_colors)]
-        for a, bpt in zip(pts[:-1], pts[1:]):
-            cv2.line(
-                img,
-                (int(a[0]), int(a[1])),
-                (int(bpt[0]), int(bpt[1])),
-                col,
-                2,
-                lineType=cv2.LINE_AA,
-            )
-        x0, y0 = pts[-2]
-        x1, y1 = pts[-1]
-        cv2.arrowedLine(img, (int(x0), int(y0)), (int(x1), int(y1)), col, 2, tipLength=0.35)
+        col = class_bgr(trail_cls.get(tid), conflict=False)
+        sm = smooth_centers(pts)
+        poly = np.array([[int(round(x)), int(round(y))] for x, y in sm], dtype=np.int32)
+        cv2.polylines(img, [poly], False, col, TRAIL_THICK, lineType=cv2.LINE_AA)
+        x0, y0 = sm[-2]
+        x1, y1 = sm[-1]
+        cv2.arrowedLine(
+            img,
+            (int(round(x0)), int(round(y0))),
+            (int(round(x1)), int(round(y1))),
+            col,
+            TRAIL_THICK,
+            tipLength=0.35,
+            line_type=cv2.LINE_AA,
+        )
+        cv2.circle(img, (int(round(x1)), int(round(y1))), 4, col, -1, lineType=cv2.LINE_AA)
         cv2.putText(
             img,
             f"#{tid}",
-            (int(x1) + 4, int(y1)),
+            (int(round(x1)) + 6, int(round(y1))),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.45,
             col,
-            2,
+            1,
+            cv2.LINE_AA,
         )
         drew_track = True
 
-    # 衝突車輛軌跡：粗紅＋標籤
+    # 衝突車輛軌跡：固定紅色＋標籤；無曲線時只在車心標星
     for tid in sorted(conflict_ids):
         pts = trails.get(tid) or []
-        col = (0, 0, 255)
-        if len(pts) >= 2:
-            for a, bpt in zip(pts[:-1], pts[1:]):
-                cv2.line(
-                    img,
-                    (int(a[0]), int(a[1])),
-                    (int(bpt[0]), int(bpt[1])),
-                    col,
-                    4,
-                    lineType=cv2.LINE_AA,
-                )
-            x0, y0 = pts[-2]
-            x1, y1 = pts[-1]
-            cv2.arrowedLine(img, (int(x0), int(y0)), (int(x1), int(y1)), col, 3, tipLength=0.4)
+        col = CONFLICT_BGR
+        if _trail_drawable(pts):
+            sm = smooth_centers(pts)
+            poly = np.array([[int(round(x)), int(round(y))] for x, y in sm], dtype=np.int32)
+            cv2.polylines(img, [poly], False, col, CONFLICT_TRAIL_THICK, lineType=cv2.LINE_AA)
+            x0, y0 = sm[-2]
+            x1, y1 = sm[-1]
+            cv2.arrowedLine(
+                img,
+                (int(round(x0)), int(round(y0))),
+                (int(round(x1)), int(round(y1))),
+                col,
+                CONFLICT_TRAIL_THICK,
+                tipLength=0.35,
+                line_type=cv2.LINE_AA,
+            )
+            cv2.circle(img, (int(round(x1)), int(round(y1))), 5, col, -1, lineType=cv2.LINE_AA)
             cv2.putText(
                 img,
                 f"CONFLICT #{tid}",
-                (int(x1) + 4, int(y1) - 4),
+                (int(round(x1)) + 6, int(round(y1)) - 4),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
+                0.55,
                 col,
                 2,
+                cv2.LINE_AA,
             )
             drew_track = True
         else:
-            # 無軌跡時用框中心標星
             box = next((b for b in boxes if int(b.get("track_id") or 0) == tid), None)
             if box:
                 cx, cy = _box_center(box["xyxy"])
                 cv2.drawMarker(
-                    img, (int(cx), int(cy)), col, markerType=cv2.MARKER_STAR, markerSize=22, thickness=2
+                    img, (int(round(cx)), int(round(cy))), col, markerType=cv2.MARKER_STAR, markerSize=18, thickness=2
                 )
                 cv2.putText(
                     img,
                     f"CONFLICT #{tid}",
-                    (int(cx) + 8, int(cy) - 8),
+                    (int(round(cx)) + 8, int(round(cy)) - 8),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.55,
                     col,
                     2,
+                    cv2.LINE_AA,
                 )
 
     # 靜圖／單點：非衝突車方向示意
@@ -1576,7 +1621,7 @@ def _draw_traj_overlays(
         pts = trails.get(tid) or []
         if len(pts) >= 2:
             continue
-        col = trail_colors[(tid or 1) % len(trail_colors)]
+        col = class_bgr(b.get("cls"))
         p0, p1 = _heading_segment(b["xyxy"])
         cv2.arrowedLine(
             img,
@@ -2251,10 +2296,20 @@ def _yolo_analyze_frames(
     prev_boxes: list[dict] = []
     best_boxes: list[dict] = []
     next_tid = 1
-    trails: dict[int, list[tuple[float, float]]] = {}  # track_id → centers
+    trails: dict[int, list[tuple[float, float]]] = {}  # track_id → centers（僅在場）
     trail_cls: dict[int, str] = {}
+    trails_archive: dict[int, list[tuple[float, float]]] = {}  # 離場封存（原因分析）
+    speed_hist: dict[int, list[float]] = {}
     trail_len_at_mid: dict[int, int] = {}
     mid_i = max(1, len(frame_items) // 2) if len(frame_items) >= 4 else None
+    prev_t_sec: float | None = None
+    from web.vision_trails import (
+        center_outside_frame,
+        pixel_speed,
+        prune_trails_left_frame,
+        road_pixel_grid,
+        smooth_speed,
+    )
 
     for i, (fr, t_sec) in enumerate(frame_items):
         if fr is None:
@@ -2274,17 +2329,57 @@ def _yolo_analyze_frames(
                         "xyxy": [float(x) for x in box.xyxy[0].tolist()],
                     }
                 )
+        from web.vision_trails import dedupe_boxes
+
+        boxes = dedupe_boxes(boxes)
         boxes, next_tid = _match_tracks(
             prev_boxes, boxes, next_id=next_tid, iou_thr=0.15
         )
         prev_boxes = boxes
+        h, w = fr.shape[:2]
+        cur_t = float(t_sec) if t_sec is not None else float(i)
+        dt = 0.35 if prev_t_sec is None else max(0.05, min(abs(cur_t - prev_t_sec), 2.0))
+        prev_t_sec = cur_t
+        active_ids: set[int] = set()
         for b in boxes:
             tid = int(b.get("track_id") or 0)
             if tid <= 0:
                 continue
+            active_ids.add(tid)
             cx, cy = _box_center(b["xyxy"])
+            if center_outside_frame(cx, cy, w, h):
+                if tid in trails:
+                    trails_archive[tid] = list(trails.get(tid) or [])
+                    trails.pop(tid, None)
+                    trail_cls.pop(tid, None)
+                    speed_hist.pop(tid, None)
+                continue
+            pts = trails.get(tid) or []
+            if pts:
+                sp = pixel_speed(pts[-1][0], pts[-1][1], cx, cy, dt)
+            else:
+                sp = 0.0
+            hist = speed_hist.setdefault(tid, [])
+            sm = smooth_speed(hist, sp, maxlen=5)
+            b["speed_px_s"] = round(sp, 1)
+            b["speed_smooth_px_s"] = round(sm, 1)
             trails.setdefault(tid, []).append((cx, cy))
             trail_cls[tid] = b["cls"]
+
+        # 僅當「最後中心點已離開畫面」才刪曲線（抽幀稀時，漏檢≠離場）
+        prune_trails_left_frame(
+            trails,
+            trail_cls,
+            width=w,
+            height=h,
+            archive=trails_archive,
+        )
+        # 影格繪圖：只畫本幀仍在場的車，避免幽靈線；總分析仍保留 trails
+        draw_trails = {
+            tid: pts
+            for tid, pts in trails.items()
+            if tid in active_ids and pts
+        }
 
         if mid_i is not None and i + 1 == mid_i:
             trail_len_at_mid = {tid: len(pts) for tid, pts in trails.items()}
@@ -2315,31 +2410,37 @@ def _yolo_analyze_frames(
         frame_conflict: set[int] = set()
         for _a, _b, _k, ids in _conflict_center_pairs(boxes):
             frame_conflict |= ids
-        # 行駛線／衝突車粗紅標示（影格上不蓋標題，避免擋 HUD）
+        # 行駛線／衝突車粗紅標示（本幀在場＋中心仍在畫面內）
         _draw_traj_overlays(
             annotated,
             boxes=boxes,
-            trails=trails,
+            trails=draw_trails,
             trail_cls=trail_cls,
             trail_colors=trail_colors,
             title="",
             conflict_ids=frame_conflict,
+            frame_size=(w, h),
         )
 
         for b in boxes:
-            x1, y1, x2, y2 = map(int, b["xyxy"])
+            x1, y1, x2, y2 = (int(round(v)) for v in b["xyxy"])
             tid = int(b.get("track_id") or 0)
             is_conf = tid in frame_conflict
-            c = (0, 0, 255) if is_conf else colors.get(b["cls"], (200, 200, 200))
+            from web.vision_trails import CONFLICT_THICK, BOX_THICK, class_bgr as _cls_bgr
+
+            c = _cls_bgr(b["cls"], conflict=is_conf)
             lab = CLS_ZH.get(b["cls"], b["cls"])
             if tid:
                 lab = f"#{tid} {lab}"
             if is_conf:
                 lab = f"衝突車 {lab}"
+            sp = float(b.get("speed_smooth_px_s") or b.get("speed_px_s") or 0)
+            if sp > 0:
+                lab = f"{lab} {sp:.0f}px/s"
             conf = b.get("conf")
             if conf is not None:
                 lab = f"{lab} {conf:.2f}"
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), c, 4 if is_conf else 2)
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), c, CONFLICT_THICK if is_conf else BOX_THICK)
             cv2.putText(
                 annotated,
                 lab,
@@ -2396,12 +2497,19 @@ def _yolo_analyze_frames(
     if not results:
         raise HTTPException(400, "沒有可分析的影格")
 
+    # 原因分析：在場＋離場封存；繪圖只畫在場曲線
+    cause_trails = {**trails_archive, **trails}
+    cause_cls = {**{tid: trail_cls.get(tid) or "car" for tid in trails_archive}, **trail_cls}
     cause = _infer_vision_cause(
-        best, trails, trail_cls=trail_cls, boxes=best_boxes or prev_boxes
+        best, cause_trails, trail_cls=cause_cls, boxes=best_boxes or prev_boxes
     )
+    if isinstance(cause.get("traj"), dict):
+        cause["traj"]["n_active_trails"] = len(trails)
+        cause["traj"]["n_exited_trails"] = len(trails_archive)
+        cause["traj"]["trail_policy"] = "中心離開畫面即刪除曲線｜離場軌跡封存供原因分析"
     conflict_ids = set((cause.get("traj") or {}).get("conflict_track_ids") or [])
 
-    # 軌跡總圖（衝突車粗紅標示）
+    # 軌跡總圖（衝突車粗紅標示；離場曲線不畫）
     traj_image = None
     if not best_boxes:
         best_boxes = list(prev_boxes)
@@ -2412,6 +2520,25 @@ def _yolo_analyze_frames(
         base = frame_items[idx][0]
         if base is not None:
             canvas = base.copy()
+            bh, bw = canvas.shape[:2]
+            # 馬路像素格（對標用）
+            grid = road_pixel_grid(best_boxes, width=bw, height=bh)
+            road_top = int(grid.get("road_top") or bh * 0.28)
+            cv2.rectangle(canvas, (0, road_top), (bw - 1, bh - 1), (180, 180, 80), 1)
+            for cell in grid.get("cells") or []:
+                x0, y0, x1, y1 = int(cell["x0"]), int(cell["y0"]), int(cell["x1"]), int(cell["y1"])
+                cv2.rectangle(canvas, (x0, y0), (x1, y1), (160, 160, 160), 1)
+                if cell.get("n"):
+                    cv2.putText(
+                        canvas,
+                        f"{cell['id']}:{int(cell.get('mean_speed_px_s') or 0)}",
+                        (x0 + 3, y0 + 14),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.35,
+                        (0, 220, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
             _draw_traj_overlays(
                 canvas,
                 boxes=best_boxes,
@@ -2420,12 +2547,27 @@ def _yolo_analyze_frames(
                 trail_colors=trail_colors,
                 title="vehicle trajectories",
                 conflict_ids=conflict_ids,
+                frame_size=(bw, bh),
             )
             traj_name = f"upload_{batch}_traj.jpg"
             cv2.imwrite(str(out_dir / traj_name), canvas)
             traj_image = f"/media-yolo/{traj_name}"
     except Exception:
         traj_image = None
+    pixel_grid_out = road_pixel_grid(best_boxes or prev_boxes, width=w, height=h) if best_boxes or prev_boxes else None
+    speed_rows = sorted(
+        [
+            {
+                "track_id": int(b.get("track_id") or 0),
+                "cls_zh": CLS_ZH.get(b.get("cls") or "", b.get("cls") or ""),
+                "speed_px_s": float(b.get("speed_smooth_px_s") or b.get("speed_px_s") or 0),
+                "grid_cell": b.get("grid_cell") or "—",
+            }
+            for b in (best_boxes or [])
+            if b.get("track_id")
+        ],
+        key=lambda x: -x["speed_px_s"],
+    )
 
     # 事故前／後軌跡對比（≥4 影格時切半；衝突車標示）
     before_after = None
@@ -2532,6 +2674,10 @@ def _yolo_analyze_frames(
         "frames": results,
         "trajectory_image": traj_image,
         "n_tracks": len(trails),
+        "pixel_grid": pixel_grid_out,
+        "speeds": speed_rows,
+        "speed_unit": "px/s",
+        "speed_note": "像素速度｜馬路像素格對標｜無地面座標｜非 km/h",
         "conflict_vehicles": (traj.get("conflict_vehicles") or [f"#{i}" for i in sorted(conflict_ids)]),
         "before_after": before_after,
         "cause": cause,
@@ -2900,7 +3046,8 @@ async def vision_live_frame(
     except Exception:
         pass
     try:
-        return vl.process_bgr(sess, img)
+        # 推論放到背景執行緒，分析時其他頁面才不會一起卡住
+        return await run_in_threadpool(vl.process_bgr, sess, img)
     except Exception as e:
         raise HTTPException(503, f"YOLO 即時分析失敗：{e}") from e
 
@@ -3052,8 +3199,11 @@ async def vision_analyze(file: UploadFile = File(...)):
         tmp.write(raw)
         path = Path(tmp.name)
     try:
-        frames = _sample_frames_from_path(path, max_frames=10)
-        return _yolo_analyze_frames(frames, source="upload", place="上傳分析")
+        return await run_in_threadpool(
+            lambda: _yolo_analyze_frames(
+                _sample_frames_from_path(path, max_frames=10), source="upload", place="上傳分析"
+            )
+        )
     finally:
         path.unlink(missing_ok=True)
 

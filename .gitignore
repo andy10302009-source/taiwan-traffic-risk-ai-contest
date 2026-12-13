@@ -30,3 +30,9 @@ tools/**/*.exe
 .env.*
 **/credentials*.json
 **/secrets*.toml
+
+# 使用者上傳影像的標註結果
+features/yolo_annotated/upload_*.jpg
+
+# 可重建的全國事故快取（pipeline/city_v2.py）
+raw/extra/cases/

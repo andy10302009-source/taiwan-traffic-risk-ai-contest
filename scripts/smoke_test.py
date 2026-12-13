@@ -68,7 +68,7 @@ def main() -> int:
     a2 = (ROOT / "app" / "page_traffic_demo.py").read_text(encoding="utf-8")
     ok("render_algo_sidebar" in a1, "algo sidebar on page1")
     ok("112 年件數（真實）" in a1 and "layer_value_col" in a1, "112/113 layer options on page1")
-    ok("具體計畫" in a1, "concrete action plan on page1")
+    ok("action_plan" in a1, "concrete action plan on page1")
     cards = __import__("json").loads((ROOT / "risk" / "segment_cards.json").read_text(encoding="utf-8"))
     ok(any(c.get("action_plan", "").startswith("計畫") for c in cards[:500]), "action_plan field in cards")
     ok("render_backtest_sidebar" in a2, "backtest sidebar on page2")

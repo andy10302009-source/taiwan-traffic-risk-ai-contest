@@ -92,9 +92,10 @@ def apply_cmf_after(df: pd.DataFrame, selected: set[str]) -> pd.DataFrame:
         )
 
     out["r_after"] = out["eb_after"] / out["length_m"].clip(lower=1)
-    out["q_before"] = fake_flow(out.assign(r=out["r"]))
+    r_before = out["eb"].astype(float) / out["length_m"].clip(lower=1)  # 每公尺風險，非每處件數
+    out["q_before"] = fake_flow(out.assign(r=r_before))
     out["q_after"] = fake_flow(out.assign(r=out["r_after"]))
-    out["cong_before"] = fake_congestion(out.assign(r=out["r"]), out["q_before"])
+    out["cong_before"] = fake_congestion(out.assign(r=r_before), out["q_before"])
     cong_a = out["cong_before"].astype(float).copy()
     q_a = out["q_after"].astype(float).copy()
 

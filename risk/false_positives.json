@@ -1,62 +1,46 @@
 {
-  "n_top10_with_y114_zero": 6,
-  "threshold": "EB top 5%",
+  "n_top10_with_y114_zero": 8,
   "examples": [
     {
       "segment_id": "IX00810",
       "name": "路口_IX00810",
-      "road_class": "交叉口",
-      "y_train": 23.0,
-      "y_114": 0.0,
-      "eb": 18.4469,
-      "resid": -18.4469
-    },
-    {
-      "segment_id": "IX00723",
-      "name": "路口_IX00723",
-      "road_class": "交叉口",
-      "y_train": 12.0,
-      "y_114": 0.0,
-      "eb": 9.8191,
-      "resid": -9.8191
+      "eb": 8.510994394256246,
+      "r": 8.510994394256246,
+      "y_train": 35,
+      "unit_type": "intersection"
     },
     {
       "segment_id": "S005005",
       "name": "中正南路",
-      "road_class": "主要幹道",
-      "y_train": 10.0,
-      "y_114": 0.0,
-      "eb": 9.3366,
-      "resid": -9.3366
+      "eb": 5.255035867078614,
+      "r": 5.255035867078614,
+      "y_train": 21,
+      "unit_type": "segment"
     },
     {
-      "segment_id": "S001414",
-      "name": "大橋三街",
-      "road_class": "巷道／住區",
-      "y_train": 10.0,
-      "y_114": 0.0,
-      "eb": 8.8971,
-      "resid": -8.8971
+      "segment_id": "IX00723",
+      "name": "路口_IX00723",
+      "eb": 5.1791325454918296,
+      "r": 5.1791325454918296,
+      "y_train": 22,
+      "unit_type": "intersection"
     },
     {
-      "segment_id": "S001559",
-      "name": "復興路",
-      "road_class": "主要幹道",
-      "y_train": 9.0,
-      "y_114": 0.0,
-      "eb": 7.9368,
-      "resid": -7.9368
+      "segment_id": "IX00788",
+      "name": "路口_IX00788",
+      "eb": 4.414436975538438,
+      "r": 4.414436975538438,
+      "y_train": 19,
+      "unit_type": "intersection"
     },
     {
-      "segment_id": "IX00975",
-      "name": "路口_IX00975",
-      "road_class": "交叉口",
-      "y_train": 9.0,
-      "y_114": 0.0,
-      "eb": 7.4555,
-      "resid": -7.4555
+      "segment_id": "IX00305",
+      "name": "路口_IX00305",
+      "eb": 3.9976599038385756,
+      "r": 3.9976599038385756,
+      "y_train": 16,
+      "unit_type": "intersection"
     }
   ],
-  "note": "EB 前 5% 且 114=0 的單元數；HSM 網路篩選亦有假陽性，需現場複核而非自動施工。",
-  "source": "live_recompute"
+  "note": "模型高風險但 114 未發生；說明並非完美預測。"
 }

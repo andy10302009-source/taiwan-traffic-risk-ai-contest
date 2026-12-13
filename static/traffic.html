@@ -4,29 +4,37 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>② 車流模擬與回測｜台灣交通路口風險與改善排序系統</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="/static/css/style.css?v=tourbtn1" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+  (function () {
+    var m = (location.pathname || "").match(/^(\/III_Demo\/Andy\/traffic)(?=\/|$)/);
+    window.APP_BASE = m ? m[1] : "";
+    document.write('<base href="' + (window.APP_BASE ? window.APP_BASE + "/" : "/") + '">');
+  })();
+  </script>
+  <link rel="stylesheet" href="static/vendor/leaflet.css?v=subpathFix1" />
+  <link rel="stylesheet" href="static/css/style.css?v=subpathFix1" />
+  <script src="static/js/base.js?v=subpathFix1"></script>
+  <script src="static/vendor/leaflet.js?v=subpathFix1"></script>
+  <script src="static/vendor/leaflet-heat.js?v=subpathFix1"></script>
+  <script defer src="static/vendor/chart.umd.min.js?v=subpathFix1"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <div class="page-nav">
         <div class="nav-label">主版面</div>
-        <a href="/">① 事故與建設分析（主）</a>
-        <a class="active" href="/traffic">② 車流模擬與回測（延伸）</a>
-        <a href="/vision">③ 影像風險與通報（延伸）</a>
+        <a href="./">① 事故與建設分析（主）</a>
+        <a class="active" href="traffic">② 車流模擬與回測（延伸）</a>
+        <a href="vision">③ 影像風險與通報（延伸）</a>
       </div>
       <hr class="sep" />
-      <div><h2>回測數據（112–113→114）</h2></div>
+      <h2>回測數據（<span data-train-label>110–113</span>→114）</h2>
       <details>
         <summary>回測怎麼算</summary>
         <ul class="muted algo-md">
-          <li>特徵／訓練：<b>112–113</b></li>
+          <li>特徵／訓練：<b><span data-train-label>110–113</span></b></li>
           <li>答案 y：<b>114</b> 傷亡件數</li>
-          <li>主排序：NB＋EB，r＝EB／L</li>
+          <li>主排序：跨區基準＋EB，r＝每處每年期望件數（匯入事故或整個縣市計算時為 EB／路長）</li>
           <li>Capture@k：前 k% 抓住多少 114</li>
           <li>本頁施工前後＝CMF 模擬，不重訓</li>
         </ul>
@@ -74,14 +82,14 @@
     <main class="main">
       <div>
         <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
-        <p class="st-caption" id="brandSub">台南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+        <p class="st-caption" id="brandSub">臺南市永康區｜特徵年：110–113（①不含答案年）｜①主作品 跨區基準＋EB｜回測見②</p>
       </div>
       <div>
         <h2 class="st-header">② 車流模擬與回測（延伸 demo）</h2>
         <p class="st-caption" id="page2Scope">臺南市永康區</p>
       </div>
       <div class="warn-box" id="flowSectionHint">
-        流動像風向、塞車越嚴重越慢；流量／塞車由風險、路長、速限合成。建設改善用國外 CMF。回測沿用 Capture／EB（112–113→114）。與①同一專案資料包。
+        流動像風向、塞車越嚴重越慢；流量／塞車由風險、路長、速限合成。建設改善用國外 CMF。回測沿用 Capture／EB（<span data-train-label>110–113</span>→114）。與①同一專案資料包。
       </div>
 
       <section class="panel">
@@ -167,16 +175,16 @@
 
       <section class="panel">
         <h3 class="st-subheader">模型回測數字（既有產出，不重訓）</h3>
-        <p class="muted">建設改善＝CMF 模擬；回測＝112–113→114 時間驗證。</p>
+        <p class="muted">建設改善＝CMF 模擬；回測＝<span data-train-label>110–113</span>→114 時間驗證。</p>
         <div class="metric-row" id="midCapture" style="margin-top:0.55rem"></div>
       </section>
 
       <section class="panel">
-        <h3 class="st-subheader" id="proveTitle">回測證明｜112–113 預測 × 114 真實事故</h3>
-        <p class="muted" id="compare114Sum">左＝112–113 預測｜右＝114 真實</p>
+        <h3 class="st-subheader" id="proveTitle">回測證明｜110–113 預測 × 114 真實事故</h3>
+        <p class="muted" id="compare114Sum">左＝<span data-train-label>110–113</span> 預測｜右＝114 真實</p>
         <div class="duo" style="margin-top:0.55rem">
           <div class="map-card">
-            <div class="map-label" id="comparePredLabel"><strong>左：112–113 預測</strong><span>對照 114</span></div>
+            <div class="map-label" id="comparePredLabel"><strong>左：110–113 預測</strong><span>對照 114</span></div>
             <div id="mapPred" class="map-box md"></div>
           </div>
           <div class="map-card">
@@ -228,20 +236,20 @@
           <table class="data" id="top15">
             <thead>
               <tr>
-                <th>地點</th><th>預測 EB</th><th>r</th><th>112–113</th><th>114對比</th><th>對上</th>
+                <th>地點</th><th>預測 EB</th><th>r</th><th><span data-train-label>110–113</span></th><th>114對比</th><th>對上</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
       </section>
+      <p class="footer-note">114 僅本頁對比｜假車流／CMF 為示意｜畫面節奏對齊 Streamlit</p>
     </main>
   </div>
-  <p class="footer-note">114 僅本頁對比｜假車流／CMF 為示意｜畫面節奏對齊 Streamlit</p>
-  <script src="/static/js/api.js?v=flow-site4"></script>
-  <script src="/static/js/map.js?v=flow-site4"></script>
-  <script src="/static/js/p2.js?v=flow-site4"></script>
-  <script src="/static/js/agent.js?v=tour123"></script>
+  <script src="static/js/api.js?v=retry1"></script>
+  <script src="static/js/map.js?v=tileRetry1"></script>
+  <script src="static/js/p2.js?v=subpathFix1"></script>
+  <script src="static/js/agent.js?v=subpathFix1"></script>
 </body>
 </html>
 

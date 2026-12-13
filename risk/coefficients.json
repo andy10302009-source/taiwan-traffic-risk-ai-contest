@@ -1,130 +1,181 @@
 {
   "coefficients": [
     {
+      "feature": "length_m",
+      "label": "長度",
+      "coef_standardized": 0.6372,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "nb_150",
+      "label": "周邊 150m 圈事故數（不含自己）",
+      "coef_standardized": 0.4817,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "nbn_60",
+      "label": "60m 內地點數",
+      "coef_standardized": -0.4786,
+      "direction": "負相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
       "feature": "is_intersection_unit",
-      "coef_standardized": 0.0375,
+      "label": "是否為路口",
+      "coef_standardized": 0.4412,
       "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "pct_intersection",
-      "coef_standardized": 0.0333,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "speed_median",
-      "coef_standardized": 0.0289,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "pct_motorcycle",
-      "coef_standardized": 0.0275,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
       "feature": "degree_proxy",
-      "coef_standardized": 0.0213,
+      "label": "相連道路數",
+      "coef_standardized": 0.4379,
       "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "pct_car",
-      "coef_standardized": 0.0183,
+      "feature": "rank_max",
+      "label": "最高道路等級",
+      "coef_standardized": 0.3846,
       "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "ix_density_per_km",
-      "coef_standardized": -0.0099,
+      "feature": "nb_300",
+      "label": "周邊 300m 圈事故數（不含自己）",
+      "coef_standardized": 0.362,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "nb_60",
+      "label": "周邊 60m 圈事故數（不含自己）",
+      "coef_standardized": 0.2827,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "nb_800",
+      "label": "周邊 800m 圈事故數（不含自己）",
+      "coef_standardized": 0.2606,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "nbn_150",
+      "label": "150m 內地點數",
+      "coef_standardized": -0.2198,
       "direction": "負相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "pct_night",
-      "coef_standardized": 0.008,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "pct_rain",
-      "coef_standardized": 0.006,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "ped_phase",
-      "coef_standardized": -0.0045,
+      "feature": "nbn_300",
+      "label": "300m 內地點數",
+      "coef_standardized": -0.1684,
       "direction": "負相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "pct_no_signal",
-      "coef_standardized": 0.0041,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
-    },
-    {
-      "feature": "pct_pedestrian",
-      "coef_standardized": 0.004,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
       "feature": "oneway",
-      "coef_standardized": -0.0035,
+      "label": "單行道",
+      "coef_standardized": -0.1035,
       "direction": "負相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "bearing",
-      "coef_standardized": 0.0012,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "feature": "nbn_800",
+      "label": "800m 內地點數",
+      "coef_standardized": -0.0907,
+      "direction": "負相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "near_school",
-      "coef_standardized": 0.0011,
-      "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "feature": "dist_signal",
+      "label": "距號誌距離",
+      "coef_standardized": -0.0887,
+      "direction": "負相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     },
     {
-      "feature": "pct_poor_sight",
-      "coef_standardized": 0.0008,
+      "feature": "rank_min",
+      "label": "最低道路等級",
+      "coef_standardized": 0.0739,
       "direction": "正相關",
-      "approx_note": "係數為標準化後對事故率的方向；非因果。"
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "ix_500",
+      "label": "500m 內路口數",
+      "coef_standardized": 0.0559,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "area_rate",
+      "label": "全區平均件數",
+      "coef_standardized": 0.0434,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "ix_200",
+      "label": "200m 內路口數",
+      "coef_standardized": -0.0421,
+      "direction": "負相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "rank_sum",
+      "label": "相連道路等級合計",
+      "coef_standardized": -0.0291,
+      "direction": "負相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "dist_art",
+      "label": "距幹道距離",
+      "coef_standardized": 0.0239,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
+    },
+    {
+      "feature": "lanes",
+      "label": "車道數",
+      "coef_standardized": 0.0178,
+      "direction": "正相關",
+      "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"
     }
   ],
-  "night_plus_10pp": {
-    "feature": "pct_night",
-    "delta_pp": 10,
-    "expected_rate_ratio": 1.007,
-    "note": "模擬：夜間占比+10個百分點時，依係數粗估期望事故率倍率；非保證。"
-  },
+  "night_plus_10pp": null,
   "metrics": {
     "nb_vs_y114": {
-      "MAE": 1.9959,
-      "RMSE": 2.5685,
-      "poisson_deviance": 3.6102
-    },
-    "lgbm_vs_y114": {
-      "MAE": 1.2444,
-      "RMSE": 2.8344,
-      "poisson_deviance": 2.0878
+      "MAE": 1.16,
+      "RMSE": 2.1021,
+      "poisson_deviance": 1.7552
     },
     "eb_vs_y114": {
-      "MAE": 1.2346,
-      "RMSE": 2.3534,
-      "poisson_deviance": 1.6995
+      "MAE": 0.8341,
+      "RMSE": 1.4856,
+      "poisson_deviance": 1.0604
+    },
+    "history4_vs_y114": {
+      "MAE": 0.8149,
+      "RMSE": 1.5172,
+      "poisson_deviance": 2.5897
+    },
+    "hotspot113_vs_y114": {
+      "MAE": 0.9272,
+      "RMSE": 1.7832,
+      "poisson_deviance": 7.971
     },
     "note": "計數資料不以 R² 為主；報告 MAE／RMSE／Poisson deviance／Capture。",
     "zero_inflation_note": "大量路段 y_train=0；未做 ZINB，列為限制。",
-    "length_note": "length_m 為 exposure／分母，非因果「路長所以危險」。長路段可能累積更多事故，r=EB/L 仍無法完全排除交通量差異。",
-    "sort_policy": "LGBM 在 114 MAE 略優，仍以較穩定的 NB＋EB 為主排序（對照保留）",
-    "eb_definition": "EB 是估計的期望事故件數，用來降低小樣本波動；不是發生事故的機率，也不是「修正錯誤」。",
-    "time_validation": "特徵與排序僅用 112–113；114 只用於 Capture／驗證（非隨機切分）。",
-    "no_leakage": "訓練特徵不含 114 年事故型態占比。"
+    "length_note": "排序用每處期望件數，不除以路長；前 10% 的路長占比另列於 capture.json。",
+    "sort_policy": "方案以 113 年挑選（只用 110–112），選定後以 114 年驗證。",
+    "eb_definition": "EB 是估計的每處每年期望事故件數，用來降低小樣本波動；不是發生事故的機率。",
+    "time_validation": "特徵與排序僅用 110–113；114 只用於 Capture／驗證（非隨機切分）。",
+    "no_leakage": "環境基準不含自身事故型態占比；訓練不含 114 年。"
   }
 }

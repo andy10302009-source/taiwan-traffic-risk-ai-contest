@@ -40,12 +40,17 @@ class LiveSession:
     lost_tracks: dict[int, dict] = field(default_factory=dict)  # tid -> {box, miss, vx, vy}
     trails: dict[int, list[tuple[float, float]]] = field(default_factory=dict)
     trail_cls: dict[int, str] = field(default_factory=dict)
+    # track_id → 最近幾次像素速度（平滑用）
+    speed_hist: dict[int, list[float]] = field(default_factory=dict)
+    last_frame_ts: float = 0.0
     pair_streak: dict[tuple[int, int], int] = field(default_factory=dict)
     pair_dist: dict[tuple[int, int], float] = field(default_factory=dict)
     pair_cooldown_until: dict[tuple[int, int], float] = field(default_factory=dict)
     conflict_events: list[dict] = field(default_factory=list)
     last_result: dict = field(default_factory=dict)
     frame_i: int = 0
+    # 軌跡離場封存（事故原因仍可引用；畫面上已刪曲線）
+    trails_archive: dict[int, list[tuple[float, float]]] = field(default_factory=dict)
     # RTSP / YouTube live
     rtsp_url: str = ""
     rtsp_thread: threading.Thread | None = None
@@ -66,6 +71,7 @@ _SESSIONS: dict[str, LiveSession] = {}
 _LOCK = threading.Lock()
 _MODEL = None
 _MODEL_LOCK = threading.Lock()
+_PREDICT_LOCK = threading.Lock()  # 同一個模型不可多執行緒同時推論
 
 
 def _get_yolo():
@@ -314,7 +320,8 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
     sess.last_active = time.time()
     sess.frame_i += 1
     model = _get_yolo()
-    res = model.predict(frame_bgr, verbose=False, conf=0.25)[0]
+    with _PREDICT_LOCK:
+        res = model.predict(frame_bgr, verbose=False, conf=0.25)[0]
     boxes: list[dict] = []
     if res.boxes is not None:
         for box in res.boxes:
@@ -331,17 +338,76 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
                 }
             )
 
+    from web.vision_trails import dedupe_boxes
+
+    boxes = dedupe_boxes(boxes)
     boxes = match_tracks_predict(sess, boxes)
+    h, w = frame_bgr.shape[:2]
+    now_ts = time.time()
+    dt = (now_ts - sess.last_frame_ts) if sess.last_frame_ts > 0 else 0.22
+    dt = max(0.05, min(float(dt), 1.0))
+    sess.last_frame_ts = now_ts
+    from web.vision_trails import (
+        center_outside_frame,
+        pixel_speed,
+        prune_trails_left_frame,
+        road_pixel_grid,
+        smooth_speed,
+    )
+
     for b in boxes:
         tid = int(b.get("track_id") or 0)
         if tid <= 0:
             continue
         cx, cy = _box_center(b["xyxy"])
+        # 中心已出畫面：不延長曲線，直接刪除
+        if center_outside_frame(cx, cy, w, h):
+            if tid in sess.trails:
+                sess.trails_archive[tid] = list(sess.trails.get(tid) or [])
+                sess.trails.pop(tid, None)
+                sess.trail_cls.pop(tid, None)
+                sess.speed_hist.pop(tid, None)
+            continue
         trail = sess.trails.setdefault(tid, [])
+        # 像素速度：上一點車心 → 這一點／Δt
+        if len(trail) >= 1:
+            px0, py0 = trail[-1]
+            sp = pixel_speed(px0, py0, cx, cy, dt)
+        else:
+            # 首幀用追蹤 vx/vy（每幀像素差）
+            sp = ((float(b.get("vx") or 0) ** 2 + float(b.get("vy") or 0) ** 2) ** 0.5) / dt
+        hist = sess.speed_hist.setdefault(tid, [])
+        sm = smooth_speed(hist, sp, maxlen=5)
+        b["speed_px_s"] = round(sp, 1)
+        b["speed_smooth_px_s"] = round(sm, 1)
         trail.append((cx, cy))
         if len(trail) > TRAIL_MAX_POINTS:
             del trail[: len(trail) - TRAIL_MAX_POINTS]
         sess.trail_cls[tid] = b["cls"]
+
+    # coast 結束（跟丟）或中心離場 → 刪除曲線
+    active_ids = {int(b.get("track_id") or 0) for b in boxes if b.get("track_id")}
+    coasting = set(sess.lost_tracks.keys())
+    drop_gone = {
+        tid
+        for tid in list(sess.trails.keys())
+        if tid not in active_ids and tid not in coasting
+    }
+    prune_trails_left_frame(
+        sess.trails,
+        sess.trail_cls,
+        width=w,
+        height=h,
+        archive=sess.trails_archive,
+        drop_tids=drop_gone,
+    )
+    for tid in drop_gone:
+        sess.speed_hist.pop(tid, None)
+    # 清掉已無軌跡的配對狀態，避免幽靈衝突
+    for key in list(sess.pair_streak.keys()):
+        if key[0] in drop_gone or key[1] in drop_gone:
+            sess.pair_streak.pop(key, None)
+            sess.pair_dist.pop(key, None)
 
     conflict_ids, new_events = update_conflicts(sess, boxes)
     score, level, detail = _score_detections(boxes)
@@ -355,17 +421,26 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
         detail["n_conflicts"] = max(int(detail.get("n_conflicts") or 0), len(new_events))
 
     best = {"level": level, "score": score, "detail": detail, "frame": sess.frame_i}
+    # 事故原因：在場軌跡＋離場封存（畫面只畫在場曲線）
+    cause_trails = {**sess.trails_archive, **sess.trails}
+    cause_cls = {
+        **{tid: sess.trail_cls.get(tid) or "car" for tid in sess.trails_archive},
+        **sess.trail_cls,
+    }
     cause = _infer_vision_cause(
-        best, sess.trails, trail_cls=sess.trail_cls, boxes=boxes
+        best, cause_trails, trail_cls=cause_cls, boxes=boxes
     )
     # 衝突車以 live 規則為準
     traj = dict(cause.get("traj") or {})
     traj["conflict_track_ids"] = sorted(conflict_ids)
     traj["conflict_vehicles"] = [f"#{i}" for i in sorted(conflict_ids)]
+    traj["n_active_trails"] = len(sess.trails)
+    traj["n_exited_trails"] = len(sess.trails_archive)
+    traj["trail_policy"] = "中心離開畫面即刪除曲線｜離場軌跡僅封存供原因分析"
     cause["traj"] = traj
     linked = _linked_improve_pack(cause)
 
-    h, w = frame_bgr.shape[:2]
+    pixel_grid = road_pixel_grid(boxes, width=w, height=h, cols=8, rows=6, road_top_ratio=0.28)
     out_boxes = []
     for b in boxes:
         tid = int(b.get("track_id") or 0)
@@ -377,13 +452,33 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
                 "conf": round(float(b.get("conf") or 0), 3),
                 "xyxy": [round(x, 1) for x in b["xyxy"]],
                 "conflict": tid in conflict_ids,
+                "speed_px_s": round(float(b.get("speed_px_s") or 0), 1),
+                "speed_smooth_px_s": round(float(b.get("speed_smooth_px_s") or 0), 1),
+                "grid_cell": b.get("grid_cell"),
+                "grid_row": b.get("grid_row"),
+                "grid_col": b.get("grid_col"),
             }
         )
+    # 前端 overlay：只送仍在畫面內的軌跡
     trails_out = {
         str(tid): [[round(x, 1), round(y, 1)] for x, y in pts[-24:]]
         for tid, pts in sess.trails.items()
         if sess.trail_cls.get(tid) in VEHICLE_CLS or sess.trail_cls.get(tid) == "person"
     }
+    speed_rows = sorted(
+        [
+            {
+                "track_id": b["track_id"],
+                "cls_zh": b["cls_zh"],
+                "speed_px_s": b["speed_smooth_px_s"],
+                "grid_cell": b.get("grid_cell") or "—",
+                "conflict": b["conflict"],
+            }
+            for b in out_boxes
+            if b["cls"] in VEHICLE_CLS or b["cls"] == "person"
+        ],
+        key=lambda x: -float(x["speed_px_s"] or 0),
+    )
 
     result = {
         "ok": True,
@@ -391,6 +486,7 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
         "frame": sess.frame_i,
         "width": w,
         "height": h,
+        "dt_sec": round(dt, 3),
         "boxes": out_boxes,
         "trails": trails_out,
         "trail_cls": {str(k): v for k, v in sess.trail_cls.items()},
@@ -403,6 +499,10 @@ def process_bgr(sess: LiveSession, frame_bgr: np.ndarray) -> dict[str, Any]:
         "score": score,
         "detail": detail,
         "hud": f"L{level} S{score} P{detail.get('n_person', 0)} C{detail.get('n_car', 0)} M{detail.get('n_motorcycle', 0)} V{detail.get('n_vehicle', 0)} X{detail.get('n_conflicts', 0)}",
+        "pixel_grid": pixel_grid,
+        "speeds": speed_rows,
+        "speed_unit": "px/s",
+        "speed_note": "像素速度｜無地面座標｜同像素格／同列才可比相對快慢｜非 km/h",
         "cause": cause,
         "linked_improve": linked,
         "best": best,

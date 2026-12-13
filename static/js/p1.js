@@ -1,10 +1,17 @@
 (() => {
-  let map, map112, map113, legendCtrl, meta, focusId = null, lastPoints = [];
+  let map, map112, map113, mapHot113, mapModelRank, legendCtrl, meta, focusId = null, lastPoints = [];
   let yearPts112 = [];
   let yearPts113 = [];
+  let rankPtsHot = [];
+  let rankPtsModel = [];
   let yearFocusId = null;
   let lastBudgetIds = new Set();
+  let lastBudgetPayload = null;
   let lastOverlay = { accidents: [], construction: [] };
+  let demoBootDone = false;
+  let yearMapsReady = false;
+  let rankMapsReady = false;
+  let docsLoaded = false;
 
   function qs() {
     const layer = document.getElementById("layer").value;
@@ -67,7 +74,7 @@
     if (String(layer).startsWith("112") || String(layer).startsWith("113")) {
       return `${scope}交通風險地圖｜${layer}`;
     }
-    return `${scope}交通風險地圖｜模型預期風險（legacy r）`;
+    return `${scope}交通風險地圖｜模型預期風險`;
   }
 
   function paintMapCaptureChip() {
@@ -102,12 +109,135 @@
     }
   }
 
+  function paintBudgetSense(b) {
+    const el = document.getElementById("budgetSense");
+    if (!el) return;
+    const c = (meta && meta.capture) || {};
+    const capM = pct(c.Capture_model_10pct, 1);
+    const capH = pct(c.Capture_hotspot113_10pct, 1);
+    el.innerHTML =
+      `<b>敏感性</b>｜本檔預估少 <b>${b?.delta_model ?? "—"}</b> 件` +
+      `（同預算跟熱點約少 ${b?.delta_hotspot_same_budget ?? "—"} 件）` +
+      `<br>Capture@10% 模型 ${capM}／熱點 ${capH}｜納入 ${b?.n ?? "—"} 處`;
+  }
+
+  function buildSurveyPrintSheet(b) {
+    const sheet = document.getElementById("surveyPrintSheet");
+    if (!sheet) return;
+    const scope = placeScope() || "本區";
+    const items = b?.items || [];
+    const rows = items.map((it, i) => {
+      const steps = (it.improve && it.improve.steps) || [];
+      const scheme = steps.length
+        ? steps.slice(0, 3).join("；")
+        : ((it.improve && (it.improve.plan || it.improve.scheme || it.improve.short)) || it.treatment || "—");
+      return `<tr>
+        <td>${it.priority_rank ?? i + 1}</td>
+        <td>${it.place || it.name || it.segment_id || "—"}</td>
+        <td>${it.reasons_text || "—"}</td>
+        <td>${scheme}</td>
+        <td>${it.cost_level || "—"}</td>
+        <td>${num(it.delta, 3)}</td>
+      </tr>`;
+    }).join("");
+    sheet.innerHTML = `
+      <h1>勘查清單｜${scope}</h1>
+      <p>預算 ${formatBudgetWan(b?.budget || document.getElementById("budget")?.value)}｜納入 ${b?.n ?? 0} 處｜預估少 ${b?.delta_model ?? "—"} 件</p>
+      <p class="muted">給承辦帶走｜非施工保證｜CMF 未本地校正｜件數&lt;5 不解讀</p>
+      <table>
+        <thead><tr><th>#</th><th>地點</th><th>可能原因</th><th>建議工法</th><th>成本</th><th>模擬少件</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6">無項目</td></tr>'}</tbody>
+      </table>`;
+  }
+
+  function printSurveyList() {
+    buildSurveyPrintSheet(lastBudgetPayload || {});
+    document.body.classList.add("print-survey");
+    window.print();
+    setTimeout(() => document.body.classList.remove("print-survey"), 300);
+  }
+
+  async function switchDemoCity(cityId, district) {
+    // 他市示範：優先切對應專案（會同步上方縣市／行政區）；永康預設走空白專案＋內建包
+    const builtin = cityId === "tainan" && (!district || district === "永康區");
+    if (!builtin) {
+      try {
+        const data = await api("/api/projects");
+        const hit = (data.projects || []).find(
+          (p) =>
+            p.city_id === cityId &&
+            (!district || p.district === district) &&
+            (p.pack_ready || p.status === "ready")
+        );
+        if (hit) {
+          const res = await fetch("/api/projects/active", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project_id: hit.id }),
+          });
+          if (!res.ok) throw new Error("切換專案失敗");
+          location.reload();
+          return;
+        }
+      } catch (e) {
+        /* fall through to city switch */
+      }
+    }
+    const res = await fetch("/api/cities/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ city_id: cityId, district: district || null, allow_unready: false }),
+    });
+    if (!res.ok) {
+      const t = await res.text();
+      throw new Error(t || "切換縣市失敗");
+    }
+    location.reload();
+  }
+
+  async function runDemoBoot() {
+    if (demoBootDone) return;
+    demoBootDone = true;
+    const bud = document.getElementById("budget");
+    if (bud) {
+      bud.value = "5000";
+      syncBudgetLabel();
+    }
+    await refreshBudget();
+    // 漏網不自動跳出／不捲動版面；僅在使用者按「定位漏網」時才顯示
+  }
+
+  /** 定位漏網：地圖／詳情更新，但不強制把版面往下捲 */
+  async function showMissedCase() {
+    const sid = meta?.missed?.segment_id;
+    if (!sid) return false;
+    const pageScroll = window.scrollY || window.pageYOffset || 0;
+    focusId = sid;
+    const place = document.getElementById("place");
+    if (place) {
+      if (![...place.options].some((o) => o.value === sid)) {
+        place.add(new Option(`【漏網】${meta.missed.place || "漏網案例"}`, sid));
+      }
+      place.value = sid;
+    }
+    await loadDetail(sid, { pan: true, openPopup: true }).catch(console.error);
+    await syncRankCompareFocus(sid).catch(console.error);
+    const restore = () => {
+      try { window.scrollTo(0, pageScroll); } catch (_) {}
+    };
+    restore();
+    requestAnimationFrame(restore);
+    setTimeout(restore, 50);
+    setTimeout(restore, 200);
+    return true;
+  }
+
   function pct(x, dig = 4) {
     return `${((Number(x) || 0) * 100).toFixed(dig)}%`;
   }
 
   function num(x, dig = 4) {
-    const n = Number(x);
+    const n = x == null ? NaN : Number(x);
     return Number.isFinite(n) ? n.toFixed(dig) : "—";
   }
 
@@ -155,11 +285,11 @@
     document.getElementById("missedMain").innerHTML = `
       <p><span class="chip magenta">漏網</span> <b>${m.place}</b>（${m.segment_id || ""}）</p>
       <p>${m.story || ""}</p>
-      <p><b>訓練期：</b>112 年 ${card.y_112 ?? m.y_112 ?? "—"} 件｜113 年 ${card.y_113 ?? m.y_113} 件｜EB ${m.eb}</p>
+      <p><b>訓練期 ${m.train_label || ""}：</b>逐年 ${m.train_counts || "—"} 件｜EB ${m.eb}</p>
       <p><b>排序落差：</b>模型排名 ${m.rank_model ?? "—"}｜113 熱點排名 ${m.rank_hot ?? "—"}（熱點未進前 10%）</p>
       <p><b>可能原因：</b>${card.reasons_text || `機車相關約 ${m.pct_motorcycle}%`}</p>
       <p><b>具體建議更改方案：</b></p>${schemeHtml(card.improve)}
-      <p class="muted">${m.rule || "本頁只用 112–113；答案年回測見版面②。"}</p>`;
+      <p class="muted">${m.rule || "本頁不含答案年；回測見版面②。"}</p>`;
     const common = m.common_features || {};
     const tb = document.querySelector("#missedCases tbody");
     const rows = m.cases || [];
@@ -180,10 +310,14 @@
       tr.addEventListener("click", () => {
         const sid = tr.getAttribute("data-sid");
         if (!sid) return;
+        const pageScroll = window.scrollY || window.pageYOffset || 0;
         focusId = sid;
         document.getElementById("place").value = sid;
-        loadDetail(sid, { pan: false }).catch(console.error);
-        refreshMap().catch(console.error);
+        loadDetail(sid, { pan: true, openPopup: true })
+          .catch(console.error)
+          .finally(() => {
+            try { window.scrollTo(0, pageScroll); } catch (_) {}
+          });
       });
     });
 
@@ -238,8 +372,8 @@
           <li><code>${formulas.CMF || "μ_after = EB·(1−p+p·CMF)"}</code></li>
         </ul>
         <p class="muted" style="margin:0.4rem 0 0">年化 EB vs 114｜MAE ${num((metrics.eb_vs_y114 || {}).MAE, 4)}｜RMSE ${num((metrics.eb_vs_y114 || {}).RMSE, 4)}｜PoissonDev ${num((metrics.eb_vs_y114 || {}).poisson_deviance, 4)}</p>
-        <p class="muted" style="margin:0.2rem 0 0">舊混期 EB｜MAE ${num((metrics.eb_legacy_vs_y114 || {}).MAE, 4)}｜RMSE ${num((metrics.eb_legacy_vs_y114 || {}).RMSE, 4)}</p>
-        <p class="muted" style="margin:0.2rem 0 0">NB vs 114｜MAE ${num((metrics.nb_vs_y114 || {}).MAE, 4)}｜RMSE ${num((metrics.nb_vs_y114 || {}).RMSE, 4)}｜來源 ${metrics.source || "live"}</p>
+        ${Math.abs(((metrics.eb_legacy_vs_y114 || {}).MAE || 0) - ((metrics.eb_vs_y114 || {}).MAE || 0)) < 1e-6 ? "" : `<p class="muted" style="margin:0.2rem 0 0">舊混期 EB｜MAE ${num((metrics.eb_legacy_vs_y114 || {}).MAE, 4)}｜RMSE ${num((metrics.eb_legacy_vs_y114 || {}).RMSE, 4)}</p>`}
+        <p class="muted" style="margin:0.2rem 0 0">環境基準 μ vs 114｜MAE ${num((metrics.nb_vs_y114 || {}).MAE, 4)}｜RMSE ${num((metrics.nb_vs_y114 || {}).RMSE, 4)}｜來源 ${metrics.source || "live"}</p>
         <p class="muted" style="margin:0.2rem 0 0">${metrics.period_note || ""}</p>
         ${(() => {
           const cal = metrics.calibration_by_eb_decile || [];
@@ -341,7 +475,7 @@
         <div>${isMissed ? '<span class="chip magenta">漏網主案例</span> ' : ""}
           <span class="chip">${kind}</span> <b>${d.name}</b></div>
         <div class="error-box">此處訓練期事故偏少，資料不足以解讀原因或建議工法，請先現場勘查。</div>
-        <p>訓練期（112／113）約 <b>${d.y_112 ?? 0}</b>／<b>${d.y_113 ?? 0}</b> 件。</p>
+        <p>訓練期（${d.train_label || "112–113"}）逐年 <b>${d.train_counts || "—"}</b> 件。</p>
         <p><b>車禍事件原因</b></p>
         <p class="muted">樣本不足，暫不列型態占比解讀。</p>`;
       improve.innerHTML = `<p>暫不建議具體工項；優先現場確認視距、號誌與機車動線。</p>`;
@@ -361,8 +495,8 @@
         <div>${isMissed ? '<span class="chip magenta">漏網主案例</span> ' : ""}
           <span class="chip">${kind}</span> <b>${d.name}</b></div>
         <ul>
-          <li><b>訓練期真實（112／113）</b>：約 <b>${d.y_112}</b>／<b>${d.y_113}</b> 件（y_train=${d.y_train ?? (d.y_112 + d.y_113)}）</li>
-          <li><b>相對風險</b>：約 ${d.pct_above_city}%（單位長度）</li>
+          <li><b>訓練期真實（${d.train_label || "112–113"}）</b>：逐年 <b>${d.train_counts || "—"}</b> 件（合計 ${d.y_train ?? "—"}）</li>
+          <li><b>相對風險</b>：約 ${d.pct_above_city}%（高於本區平均，${d.rank_unit || "單位長度"}比較）</li>
           <li><b>即時預測</b>：μ=${num(d.mu_nb, 4)}｜EB=${num(d.eb, 4)}｜PSI=${num(d.psi, 4)}｜r=${num(d.r, 6)}</li>
           <li><b>CMF 預測</b>：μ_after=${num(d.mu_after, 4)}｜Δ=${num(d.delta, 4)}｜CMF=${d.cmf ?? "—"}｜p=${num(d.p_applicable, 4)}</li>
         </ul>
@@ -371,7 +505,7 @@
         <p><b>現場特徵</b></p>
         <ul>${feats}</ul>
         ${fx.formulas ? `<p class="muted"><code>${fx.formulas.EB || ""}</code></p>` : ""}
-        <p class="muted">本頁只用 112–113；公式為即時代入運算；答案年回測請看版面②。件數為占比×訓練期總件概估。</p>`;
+        <p class="muted">本頁只用 ${d.train_label || "112–113"}；公式為即時代入運算；答案年回測請看版面②。件數為占比×訓練期總件概估。</p>`;
       const imp = d.improve || {};
       const phases = imp.phases || {};
       const phaseHtml = Object.keys(phases).length
@@ -403,8 +537,8 @@
         coords: (d.coords && d.coords.length ? d.coords : null) || (fromPts && fromPts.coords) || [],
       });
     }
+    // 只更新焦點外框，不整圖重繪／不重開 popup（避免資訊欄閃退）
     if (lastPoints.length) {
-      // 同步簡化 popup 欄位
       lastPoints.forEach((pt) => {
         if (pt.segment_id === id) {
           pt.reasons_text = d.reasons_text || pt.reasons_text;
@@ -413,9 +547,9 @@
           pt.r = d.r;
         }
       });
-      renderHeatPoints(map, lastPoints, document.getElementById("layer").value, onMapClick, focusId, { sizeMode: "large" });
     }
-    openFocusPopup(map, id);
+    if (typeof setMapFocusHighlight === "function") setMapFocusHighlight(map, id);
+    if (o.openPopup) openFocusPopup(map, id);
   }
 
   function onMapClick(p) {
@@ -426,14 +560,14 @@
       if (![...sel.options].some((o) => o.value === sid)) {
         sel.add(new Option(p.name || sid, sid));
       }
+      // 只同步下拉值，不要 dispatch change（會再 refreshMap → 閃退）
       sel.value = sid;
-      sel.dispatchEvent(new Event("change"));
     }
     if (typeof window.agentSyncStatus === "function") window.agentSyncStatus();
-    if (typeof window.agentPulseMaps === "function") window.agentPulseMaps();
+    // 不呼叫 agentPulseMaps：會整圖閃爍
     focusId = p.segment_id;
-    // 立刻縮放到點附近，細節面板同步載入
     focusMapOn(map, p);
+    if (typeof setMapFocusHighlight === "function") setMapFocusHighlight(map, focusId);
     const cause = document.getElementById("detailCause");
     const improve = document.getElementById("detailImprove");
     if (cause) {
@@ -441,7 +575,7 @@
       cause.innerHTML = `<div><span class="chip">${p.unit_type === "intersection" ? "交叉路口" : "路段"}</span> <b>${p.name || p.segment_id}</b></div>
         <p class="muted">載入詳細資訊中…</p>
         <ul>
-          <li>訓練期 112／113：${p.y_112 ?? "—"}／${p.y_113 ?? "—"}</li>
+          <li>訓練期逐年：${p.train_counts || "—"}</li>
           <li>可能原因：${p.reasons_text || "—"}</li>
         </ul>`;
     }
@@ -451,7 +585,8 @@
     }
     document.getElementById("focusCaption").textContent =
       `目前放大：${p.name || p.segment_id}｜點其他點可切換；或按「回到全${areaLabel()}」`;
-    loadDetail(p.segment_id, { pan: true }).catch((err) => {
+    // 已縮放／已開 popup，詳情載入時不再 pan、不再整圖重繪
+    loadDetail(p.segment_id, { pan: false, openPopup: false }).catch((err) => {
       console.error(err);
       if (cause) cause.innerHTML = `<div class="error-box">載入詳情失敗：${String(err.message || err)}</div>`;
     });
@@ -522,6 +657,7 @@
   }
 
   function redrawYearMaps() {
+    if (!yearMapsReady || !map112 || !map113) return;
     const smallOpt = { sizeMode: "small" };
     renderHeatPoints(map112, yearPts112, "112 年件數（真實）", onYearClick, yearFocusId, smallOpt);
     renderHeatPoints(map113, yearPts113, "113 年件數（真實）", onYearClick, yearFocusId, smallOpt);
@@ -568,8 +704,8 @@
 
   async function refreshYearMaps() {
     // 對照圖降載，避免重整一次畫三張大圖閃退
-    const a = await api("/api/map?layer=" + encodeURIComponent("112 年件數（真實）") + "&limit=180");
-    const b = await api("/api/map?layer=" + encodeURIComponent("113 年件數（真實）") + "&limit=180");
+    const a = await api("/api/map?layer=" + encodeURIComponent("112 年件數（真實）") + "&limit=160");
+    const b = await api("/api/map?layer=" + encodeURIComponent("113 年件數（真實）") + "&limit=160");
     yearPts112 = a.points || [];
     yearPts113 = b.points || [];
     yearFocusId = null;
@@ -583,6 +719,79 @@
     const el113 = document.getElementById("sum113");
     if (el112) el112.textContent = `合計約 ${meta.sum_y112 ?? a.meta?.sum_y112 ?? "—"} 件｜圖上 ${a.n} 處`;
     if (el113) el113.textContent = `合計約 ${meta.sum_y113 ?? b.meta?.sum_y113 ?? "—"} 件｜圖上 ${b.n} 處`;
+  }
+
+  function redrawRankMaps() {
+    if (!rankMapsReady || !mapHot113 || !mapModelRank) return;
+    const onRankClick = (p) => {
+      const sid = p.segment_id;
+      if (!sid) return;
+      focusId = sid;
+      const place = document.getElementById("place");
+      if (place) place.value = sid;
+      loadDetail(sid, { pan: true, openPopup: true }).catch(console.error);
+      syncRankCompareFocus(sid);
+    };
+    renderHeatPoints(mapHot113, rankPtsHot, "113 年件數（真實）", onRankClick, focusId, { sizeMode: "small" });
+    renderHeatPoints(mapModelRank, rankPtsModel, "模型預期風險", onRankClick, focusId, { sizeMode: "small" });
+    refreshMapSize(mapHot113);
+    refreshMapSize(mapModelRank);
+  }
+
+  async function syncRankCompareFocus(sid) {
+    if (!sid) return;
+    if (!rankMapsReady) {
+      ensureRankMaps();
+      if (!rankPtsHot.length) await refreshRankCompareMaps().catch(console.error);
+    }
+    const hot = rankPtsHot.find((p) => p.segment_id === sid);
+    const mod = rankPtsModel.find((p) => p.segment_id === sid);
+    const card = document.getElementById("rankCompareCard");
+    const miss = meta?.missed?.segment_id === sid || !!(mod || hot)?.is_missed;
+    const name = (mod || hot)?.name || meta?.missed?.place || sid;
+    const y112 = Number((mod || hot)?.y_112 ?? 0);
+    const y113 = Number((mod || hot)?.y_113 ?? hot?.value ?? 0);
+    const hotTag = hot?.in_hot_top10 ? "113熱點前段" : "113熱點未進前段";
+    const modelTag = mod?.in_model_top10
+      ? "模型前段"
+      : (mod?.rank_model_hsm ? `模型排名 #${mod.rank_model_hsm}` : "模型排序可見");
+    if (card) {
+      card.classList.remove("muted");
+      card.innerHTML =
+        `${miss ? '<span class="chip magenta">漏網</span> ' : ""}<b>${name}</b>` +
+        `｜${hotTag}｜${modelTag}` +
+        `｜訓練期 ${y112 + y113} 件（112 ${y112}／113 ${y113}）` +
+        (miss ? "｜故事：熱點不顯眼，但模型排得前面" : "");
+    }
+    const anchor = mod || hot;
+    if (anchor) {
+      try { focusMapOn(mapHot113, anchor); } catch (_) {}
+      try { focusMapOn(mapModelRank, anchor); } catch (_) {}
+    }
+    setTimeout(() => {
+      openFocusPopup(mapHot113, sid);
+      openFocusPopup(mapModelRank, sid);
+    }, 180);
+  }
+
+  async function refreshRankCompareMaps() {
+    const [hot, model] = await Promise.all([
+      api("/api/map?layer=" + encodeURIComponent("113 年件數（真實）") + "&limit=160"),
+      api("/api/map?layer=" + encodeURIComponent("模型預期風險") + "&limit=160"),
+    ]);
+    rankPtsHot = hot.points || [];
+    rankPtsModel = model.points || [];
+    redrawRankMaps();
+    const elH = document.getElementById("sumHot113");
+    const elM = document.getElementById("sumModelRank");
+    if (elH) elH.textContent = `合計約 ${meta?.sum_y113 ?? hot.meta?.sum_y113 ?? "—"} 件｜圖上 ${hot.n} 處`;
+    if (elM) elM.textContent = `顯示 ${model.n} 處｜紅＝漏網`;
+    const card = document.getElementById("rankCompareCard");
+    if (card && !focusId) {
+      card.classList.add("muted");
+      card.textContent = "左＝只跟 113 熱點；右＝模型排序。點地點可看排名差；紅點為漏網主案例。";
+    }
+    if (focusId) await syncRankCompareFocus(focusId);
   }
 
   async function refreshMap() {
@@ -625,10 +834,13 @@
     legendCtrl.addTo(map);
     refreshMapSize(map);
 
-    const places = await api(`/api/places?layer=${encodeURIComponent(layer)}&limit=100`);
+    // 地點清單直接從地圖點組，省一次 /api/places
     const sel = document.getElementById("place");
     const cur = sel.value;
-    let opts = places.places || [];
+    let opts = [...lastPoints]
+      .sort((a, b) => Number(b.value || 0) - Number(a.value || 0))
+      .slice(0, 100)
+      .map((p) => ({ segment_id: p.segment_id, name: p.name || p.segment_id, value: p.value }));
     const mid = meta?.missed?.segment_id;
     if (mid && !opts.some((p) => p.segment_id === mid)) {
       opts = [{ segment_id: mid, name: `【漏網】${meta.missed.place || "漏網案例"}`, value: 0 }, ...opts];
@@ -642,7 +854,7 @@
     const budN = lastBudgetIds.size;
     const formulaHint = m.formula_note
       ? `｜${m.formula_note}`
-      : "｜色階＝legacy r；綠框＝本檔預算包；Δ＝HSM 年化";
+      : "｜色階＝模型風險 r；綠框＝本檔預算包；Δ＝HSM 年化";
     if (layer.startsWith("112")) {
       document.getElementById("mapCaption").textContent =
         `顯示 112 年真實傷亡分布｜全區合計約 ${m.sum_y112 ?? meta.sum_y112 ?? "—"} 件（特徵年，非答案）｜圖上 ${data.n} 處｜預算高亮 ${budN} 處`;
@@ -678,12 +890,15 @@
     syncBudgetLabel();
     const tier = document.getElementById("budget").value;
     const b = await api(`/api/budgets/${tier}`);
+    lastBudgetPayload = b;
     lastBudgetIds = new Set((b.items || []).map((it) => it.segment_id).filter(Boolean));
     const remain = b.remain != null ? b.remain : Math.max(0, (Number(b.budget) || 0) - (Number(b.spent) || 0));
     document.getElementById("budgetMeta").textContent =
       `預算 ${formatBudgetWan(b.budget || tier)}（已用 ${b.spent ?? "—"} 萬，餘 ${remain} 萬）｜納入 ${b.n} 處（地圖綠框同步）；` +
       `Δ 用 HSM 年化「預期少件／成本」貪婪打包，模擬約少 ${b.delta_model} 件（若改跟熱點排則約少 ${b.delta_hotspot_same_budget ?? "—"} 件）。` +
       `${b.selection_rule || "優先高效益成本比據點。"}`;
+    paintBudgetSense(b);
+    buildSurveyPrintSheet(b);
     const csvPath = `/api/budgets/${tier}/csv`;
     document.getElementById("btnCsv").href =
       typeof window.resolveAppHref === "function" ? window.resolveAppHref(csvPath) : csvPath;
@@ -757,30 +972,53 @@
     if (name === "map") {
       setTimeout(() => {
         refreshMapSize(map);
-        refreshMapSize(map112);
-        refreshMapSize(map113);
+        if (yearMapsReady) {
+          refreshMapSize(map112);
+          refreshMapSize(map113);
+        }
       }, 50);
     }
   }
 
+  function ensureYearMaps() {
+    if (yearMapsReady || !meta) return;
+    map112 = createBaseMap("map112", meta.center, meta.bounds, { light: true });
+    map113 = createBaseMap("map113", meta.center, meta.bounds, { light: true });
+    yearMapsReady = true;
+  }
+
+  function ensureRankMaps() {
+    if (rankMapsReady || !meta) return;
+    mapHot113 = createBaseMap("mapHot113", meta.center, meta.bounds, { light: true });
+    mapModelRank = createBaseMap("mapModelRank", meta.center, meta.bounds, { light: true });
+    rankMapsReady = true;
+  }
+
   async function init() {
     meta = await api("/api/meta");
+    window.TRAIN_LABEL = meta.train_label;
     if (meta.caption) document.getElementById("brandSub").textContent = meta.caption;
+    document.querySelectorAll("[data-train-label]").forEach((el) => { el.textContent = meta.train_label || "112–113"; });
     document.getElementById("mapTitle").textContent = mapTitleText();
     paintMissed(meta.missed);
     paintSideCapture();
     paintMapCaptureChip();
 
-    map112 = createBaseMap("map112", meta.center, meta.bounds);
-    map113 = createBaseMap("map113", meta.center, meta.bounds);
+    // 首屏只建主圖；摺疊對照圖等展開再建立（大幅加快載入）
     map = createBaseMap("map", meta.center, meta.bounds);
 
     document.getElementById("sideMeta").innerHTML = `
       <p class="muted">吸附成功率 ${((meta.snap?.snap_rate || 0) * 100).toFixed(1)}%（事故貼上路網的比例）｜未吸附 ${meta.snap?.n_unsnapped_within_or_beyond_30m ?? "—"} 件｜路口／路段單元 ${meta.n_segments || "—"}</p>
-      <p class="muted">地圖色階＝legacy EB／r；預算 Δ＝HSM 年化。本頁只用 112–113；答案年 114 回測見版面②。</p>`;
+      <p class="muted">${meta.prediction_scale?.note || ""}本頁只用 ${meta.train_label || "112–113"}；答案年 114 回測見版面②。</p>`;
 
     document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      btn.addEventListener("click", () => {
+        switchTab(btn.dataset.tab);
+        if (btn.dataset.tab === "docs" && !docsLoaded) {
+          docsLoaded = true;
+          loadDocs().catch(console.error);
+        }
+      });
     });
 
     ["layer", "f_ped", "f_moto", "f_night", "f_school", "f_ix", "f_seg", "ov_acc", "ov_con"].forEach((id) => {
@@ -803,8 +1041,8 @@
     });
     document.getElementById("place").addEventListener("change", (e) => {
       focusId = e.target.value;
-      loadDetail(e.target.value, { pan: true }).catch(console.error);
-      refreshMap().catch(console.error);
+      // 下拉選點：縮放＋開 popup；不整圖 refresh（避免資訊欄閃退）
+      loadDetail(e.target.value, { pan: true, openPopup: true }).catch(console.error);
     });
     const btnReset = document.getElementById("btnReset");
     if (btnReset) btnReset.textContent = `回到全${areaLabel()}`;
@@ -817,47 +1055,92 @@
       document.getElementById("focusCaption").textContent =
         `預設視野：全${areaLabel()}｜點地圖看簡要說明，詳情在下方`;
       resetMapToDistrict(map);
-      resetMapToDistrict(map112);
-      resetMapToDistrict(map113);
+      if (yearMapsReady) {
+        resetMapToDistrict(map112);
+        resetMapToDistrict(map113);
+      }
       refreshMap().catch(console.error);
     });
     document.getElementById("btnMissed").addEventListener("click", () => {
-      const sid = meta.missed?.segment_id;
-      if (!sid) return;
-      focusId = sid;
-      document.getElementById("place").value = sid;
-      loadDetail(sid, { pan: true }).catch(console.error);
-      refreshMap().catch(console.error);
+      showMissedCase().catch(console.error);
     });
+    const btnPrint = document.getElementById("btnPrintSurvey");
+    if (btnPrint) btnPrint.addEventListener("click", () => printSurveyList());
+    const btnYk = document.getElementById("btnDemoYongkang");
+    if (btnYk) {
+      btnYk.addEventListener("click", () => {
+        switchDemoCity("tainan", "永康區").catch((e) => alert(e.message || e));
+      });
+    }
+    const btnTp = document.getElementById("btnDemoTaipei");
+    if (btnTp) {
+      btnTp.addEventListener("click", () => {
+        switchDemoCity("taipei", "中山區").catch((e) => alert(e.message || e));
+      });
+    }
     const btnCache = document.getElementById("btnCache");
     if (btnCache) {
       btnCache.addEventListener("click", async () => {
+        try { if (typeof apiCacheClear === "function") apiCacheClear(); } catch (_) {}
         try { await fetch("/api/cache/clear", { method: "POST" }); } catch (_) {}
-        location.reload();
+        // 強制略過瀏覽器 HTML／靜態檔快取（場地筆電常見舊 JS）
+        const u = new URL(location.href);
+        u.searchParams.set("_cb", String(Date.now()));
+        location.replace(u.toString());
       });
     }
 
-    // 112/113 對照圖在摺疊內：展開時才重算尺寸
+    // 摺疊對照圖：第一次展開才建圖＋拉資料
     document.querySelectorAll("#panelMap details").forEach((d) => {
       d.addEventListener("toggle", () => {
         if (!d.open) return;
-        setTimeout(() => {
-          refreshMapSize(map112);
-          refreshMapSize(map113);
-          refreshMapSize(map);
-        }, 80);
+        const sum = (d.querySelector("summary")?.textContent || "");
+        const isYear = /訓練期真實事故|112\s*×\s*113/.test(sum);
+        const isRank = /前後對照|熱點\s*vs\s*模型/.test(sum);
+        const boot = async () => {
+          if (isYear) {
+            ensureYearMaps();
+            if (!yearPts112.length) await refreshYearMaps().catch(console.error);
+          }
+          if (isRank) {
+            ensureRankMaps();
+            if (!rankPtsHot.length) await refreshRankCompareMaps().catch(console.error);
+          }
+          setTimeout(() => {
+            if (yearMapsReady) {
+              refreshMapSize(map112);
+              refreshMapSize(map113);
+            }
+            if (rankMapsReady) {
+              refreshMapSize(mapHot113);
+              refreshMapSize(mapModelRank);
+            }
+            refreshMapSize(map);
+          }, 60);
+        };
+        boot().catch(console.error);
       });
     });
 
-    await refreshYearMaps();
+    // 首屏優先：主圖＋預算；其餘延後
     await refreshMap();
     await refreshBudget();
-    await loadDocs();
-    if (meta.missed?.segment_id) {
-      document.getElementById("place").value = meta.missed.segment_id;
-      await loadDetail(meta.missed.segment_id, { pan: false });
-    }
+    await runDemoBoot();
+    // 背景預熱對照資料（不建圖），之後展開更快
+    setTimeout(() => {
+      Promise.all([
+        api("/api/map?layer=" + encodeURIComponent("112 年件數（真實）") + "&limit=160").catch(() => null),
+        api("/api/map?layer=" + encodeURIComponent("113 年件數（真實）") + "&limit=160").catch(() => null),
+        api("/api/map?layer=" + encodeURIComponent("模型預期風險") + "&limit=160").catch(() => null),
+      ]).catch(() => {});
+    }, 1200);
   }
+
+  window.focusMissedCase = async function focusMissedCase() {
+    return showMissedCase();
+  };
+
+  window.runDemoBudget5000 = runDemoBudget5000;
 
   window.refreshMap = refreshMap;
 
@@ -909,6 +1192,11 @@
 
   init().catch((e) => {
     console.error(e);
-    alert("資料載入失敗，請確認已啟動 FastAPI：uvicorn web.server:app --port 8000");
+    const host = location.hostname || "";
+    const localHint =
+      host === "127.0.0.1" || host === "localhost"
+        ? "請確認本機已啟動：uvicorn web.server:app --host 127.0.0.1 --port 8000"
+        : "若開外網頁：請關 FortiClient VPN 後硬重新整理；或改開本機 http://127.0.0.1:8000/";
+    alert(`資料載入失敗（${e && e.message ? e.message : e}）。\n${localHint}`);
   });
 })();

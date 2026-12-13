@@ -1,7 +1,137 @@
-async function api(path) {
-  const res = await fetch(path);
+/** 短 TTL 記憶體快取：加速地圖／meta 重複請求與頁面重繪 */
+const _apiCache = new Map();
+const _API_TTL_MS = 45000;
+
+function _cacheKey(path) {
+  return String(path || "");
+}
+
+function apiCacheClear(prefix) {
+  if (!prefix) {
+    _apiCache.clear();
+    return;
+  }
+  const p = String(prefix);
+  for (const k of [..._apiCache.keys()]) {
+    if (k.startsWith(p) || k.includes(p)) _apiCache.delete(k);
+  }
+}
+
+/** 會被編輯的資料（專案、匯入列、通報、縣市、助手狀態）一律讀最新，不進快取 */
+const _API_LIVE = /\/api\/(projects|alerts|jobs|agent|cities|cache)/;
+let _apiGen = 0;
+
+/** 任何寫入（匯入、切換縣市／專案、助手動作…）都會讓快取失效，含不重載頁面的切換 */
+(function clearCacheOnWrite() {
+  const rawFetch = window.fetch;
+  window.fetch = async function (input, init) {
+    const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    if (method === "GET" || method === "HEAD") return rawFetch.call(this, input, init);
+    try {
+      return await rawFetch.call(this, input, init);
+    } finally {
+      _apiGen += 1;
+      _apiCache.clear();
+    }
+  };
+})();
+
+/** 讀資料遇到斷線或 5xx（伺服器剛好在重啟）先等一下再試，不要整頁空掉 */
+async function _fetchRetry(path, fetchOpts, waits) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(path, fetchOpts || undefined);
+      if (res.status < 500 || i >= waits.length) return res;
+    } catch (e) {
+      if (i >= waits.length) throw e;
+    }
+    await new Promise((r) => setTimeout(r, waits[i]));
+  }
+}
+
+async function api(path, opts) {
+  const o = opts || {};
+  const key = _cacheKey(path);
+  const noCache = !!o.noCache || _API_LIVE.test(path);
+  const gen = _apiGen;
+  if (!noCache && !o.method) {
+    const hit = _apiCache.get(key);
+    if (hit && hit.exp > Date.now()) return hit.data;
+  }
+  const isGet = !o.fetchOpts || !o.fetchOpts.method || String(o.fetchOpts.method).toUpperCase() === "GET";
+  const res = await _fetchRetry(path, o.fetchOpts, isGet ? [1000, 3000, 6000] : []);
   if (!res.ok) throw new Error(`${res.status} ${path}`);
-  return res.json();
+  const data = await res.json();
+  if (!noCache && !o.method && gen === _apiGen) {
+    _apiCache.set(key, { exp: Date.now() + (o.ttlMs || _API_TTL_MS), data });
+    // 避免快取無限膨脹
+    if (_apiCache.size > 80) {
+      const first = _apiCache.keys().next().value;
+      _apiCache.delete(first);
+    }
+  }
+  return data;
+}
+
+window.apiCacheClear = apiCacheClear;
+
+/** 匯入資料／專案名稱等使用者文字，放進 innerHTML 前先跳脫 */
+function escHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Chart.js（本機 vendor／defer）：短等載入；失敗不擋整頁 */
+function whenChartReady() {
+  if (window.Chart) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = () => resolve(!!window.Chart);
+    if (document.readyState === "complete") {
+      setTimeout(finish, 120);
+      return;
+    }
+    window.addEventListener(
+      "load",
+      () => {
+        if (window.Chart) finish();
+        else setTimeout(finish, 200);
+      },
+      { once: true }
+    );
+  });
+}
+
+/** 畫圖失敗只影響該圖，不讓整頁初始化中斷 */
+function drawChart(canvasId, config) {
+  const handle = {
+    chart: null,
+    destroyed: false,
+    destroy() {
+      this.destroyed = true;
+      if (this.chart) this.chart.destroy();
+    },
+  };
+  whenChartReady().then((ok) => {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || handle.destroyed) return;
+    if (ok) {
+      // 填滿外框：預設固定長寬比會讓圖只占一半寬
+      config.options = { maintainAspectRatio: false, ...config.options };
+      handle.chart = new Chart(canvas, config);
+      return;
+    }
+    if (canvas.dataset.offlineNote) return;
+    canvas.dataset.offlineNote = "1";
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "圖表元件未載入（可能離線），其餘數字與地圖不受影響。";
+    canvas.insertAdjacentElement("beforebegin", p);
+    canvas.style.display = "none";
+  }).catch(console.error);
+  return handle;
 }
 
 const GRADIENTS = {

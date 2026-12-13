@@ -9,9 +9,10 @@ from typing import Any
 
 import requests
 
-from web.cities import get_active_city, get_city_by_id, list_cities, list_districts
+from web.cities import get_active_city, list_cities, list_districts
 from web.data_loader import (
     load_bundle,
+    train_label_of,
     missed_public,
     place_label,
     row_to_public,
@@ -24,14 +25,25 @@ _FORMULA_TOPICS = {
     "eb": ("EB", "eb"),
     "empirical bayes": ("EB", "eb"),
     "貝氏": ("EB", "eb"),
+    "hsm": ("EB", "eb"),
+    "年化": ("EB", "eb"),
     "psi": ("PSI", "psi"),
     "超額": ("PSI", "psi"),
     "cmf": ("CMF", "cmf"),
     "工法係數": ("CMF", "cmf"),
+    "delta": ("CMF", "cmf"),
+    "Δ": ("CMF", "cmf"),
     "capture": ("Capture", "capture"),
     "涵蓋": ("Capture", "capture"),
     "相對風險": ("r", "r"),
     "單位路長": ("r", "r"),
+    "r_hsm": ("r", "r"),
+    "nb": ("NB", "nb"),
+    "poisson": ("NB", "nb"),
+    "負二項": ("NB", "nb"),
+    "φ": ("NB", "nb"),
+    "離散": ("NB", "nb"),
+    "spf": ("NB", "nb"),
 }
 
 
@@ -43,6 +55,15 @@ def _segment_public(segment_id: str | None) -> dict | None:
     if hit.empty:
         return None
     return row_to_public(hit.iloc[0])
+
+
+def _label_year_count(segment_id: str | None) -> str:
+    """114 對比件數：公開卡刻意不帶 y_114，這裡另外從資料包取，避免一律顯示 0。"""
+    df = load_bundle()["df"]
+    if "y_114" not in df.columns:
+        return "—"
+    hit = df.loc[df["segment_id"] == segment_id, "y_114"].dropna()
+    return str(int(hit.iloc[0])) if len(hit) else "—"
 
 
 def explain_segment(segment_id: str | None) -> dict:
@@ -62,12 +83,13 @@ def explain_segment(segment_id: str | None) -> dict:
         reply = f"「{pub['name']}」是{kind}；主因偏「{reason}」。數字見下方；可按「建議改善」。"
     facts = [
         {"label": "地點", "value": pub["name"]},
-        {"label": "112／113", "value": f"{pub.get('y_112', 0)}／{pub.get('y_113', 0)}"},
-        {"label": "114（對比）", "value": str(pub.get("y_114", 0))},
+        {"label": f"訓練年 {pub.get('train_label')}", "value": pub.get("train_counts")},
+        {"label": "114（對比）", "value": _label_year_count(segment_id)},
         {"label": "EB", "value": f"{float(pub.get('eb') or 0):.2f}"},
         {"label": "r", "value": f"{float(pub.get('r') or 0):.3f}"},
         {"label": "相對全市", "value": f"{pub.get('pct_above_city', '—')}%"},
         {"label": "原因", "value": reason},
+        {"label": "公式提示", "value": "可問「公式解釋」"},
     ]
     return {
         "reply": reply,
@@ -202,20 +224,51 @@ def _search_places(q: str, limit: int = 8) -> list[dict]:
     return rows[:limit]
 
 
+def _train_label() -> str:
+    """目前資料的訓練年（新模型 110–113；舊算法專案 112–113）。"""
+    return train_label_of(load_bundle()["df"])
+
+
 def _capture_facts() -> tuple[str, list[dict]]:
     cap = load_bundle()["capture"]
 
-    def pct(k, default=0):
+    def pct_num(k, default=None):
         v = cap.get(k, default)
         if v is None:
-            return "—"
-        return f"{float(v) * 100:.1f}%"
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
 
-    reply = "Capture＝前 k% 高風險能涵蓋多少答案年事故（非分類準確率）。數字見下方。"
+    def pct(k, default=None):
+        v = pct_num(k, default)
+        return "—" if v is None else f"{v * 100:.1f}%"
+
+    model = pct_num("Capture_model_10pct")
+    hot = pct_num("Capture_hotspot113_10pct")
+    gap = None
+    if model is not None and hot is not None:
+        gap = (model - hot) * 100
+    gap_txt = (
+        f"模型比純113熱點多 {gap:+.1f} 個百分點"
+        if gap is not None
+        else "對照熱點／隨機基準見下方"
+    )
+    reply = (
+        "Capture＝依風險排前 k% 的單元，能涵蓋答案年多少真實事故（不是分類準確率）。\n"
+        f"目前 @10%：模型 {pct('Capture_model_10pct')}｜熱點 {pct('Capture_hotspot113_10pct')}｜"
+        f"隨機 {pct('Capture_random_10pct_mean')}。{gap_txt}。"
+        "完整曲線與對照圖在版面②。"
+    )
     facts = [
         {"label": "Capture@10% 模型", "value": pct("Capture_model_10pct")},
         {"label": "Capture@10% 熱點", "value": pct("Capture_hotspot113_10pct")},
         {"label": "隨機@10%", "value": pct("Capture_random_10pct_mean")},
+        {
+            "label": "模型−熱點",
+            "value": f"{gap:+.1f} ppt" if gap is not None else "—",
+        },
         {"label": "說明", "value": (cap.get("disclaimer") or "訓練年預測；答案年只對比")[:60]},
     ]
     return reply, facts
@@ -240,18 +293,18 @@ def _knowledge_faq(message: str) -> dict | None:
     if any(k in msg for k in ("常見問題", "常問", "FAQ", "faq", "你可以問什麼", "會答什麼", "問題列表")):
         return _faq(
             "【常見問題目錄】直接複製問我即可：\n"
-            "1) 112和113預測資料和114的實際資料代表什麼\n"
+            "1) 訓練年預測資料和114的實際資料代表什麼\n"
             "2) 為什麼不能用114訓練／什麼是洩漏\n"
-            "3) 什麼是EB／PSI／r／CMF／Capture\n"
-            "4) 三個版面差在哪／本系統在做什麼\n"
+            "3) 公式解釋｜什麼是NB／EB／PSI／r／CMF／Capture\n"
+            "4) 三個版面差在哪／本系統在做什麼／本頁在做什麼\n"
             "5) 預算怎麼排序／建設優先怎麼決定\n"
-            "6) 什麼是漏網／西勢路\n"
+            "6) 什麼是漏網\n"
             "7) 匯入資料怎麼做／計算要多久\n"
-            "8) 限制有哪些（車流量、CMF、樣本）\n"
+            "8) 決策原型限制（AADT、CMF、樣本）\n"
             "9) 假車流／YOLO算不算主模型\n"
             "10) 為什麼待轉／左轉可能有效\n"
-            "也可選地點後問「解釋此地」「建議改善」。",
-            [{"label": "目錄", "value": "10 類常問"}],
+            "也可選地點後問「解釋此地」「建議改善」，或按「完整導覽」。",
+            [{"label": "目錄", "value": "10 類常問＋公式"}],
         )
 
     # —— 系統定位 ——
@@ -269,8 +322,8 @@ def _knowledge_faq(message: str) -> dict | None:
     ):
         return _faq(
             "【系統在做什麼】\n"
-            "「台灣交通路口風險與改善排序系統」：用警政 112–114 傷亡開放資料＋OSM 路網，"
-            "只以 112–113 訓練 NB／Poisson＋EB，排出高風險路口／路段與改善建議；"
+            "「台灣交通路口風險與改善排序系統」：用警政 110–114 傷亡開放資料＋OSM 路網，"
+            f"只以 {_train_label()} 訓練 NB／Poisson＋EB，排出高風險路口／路段與改善建議；"
             "114 只在②回測驗證 Capture。目標是「先數據排序、再重點勘查」，"
             "不是取代現場，也不保證施工後一定少幾件。\n"
             "三版面：①主作品（風險地圖／原因／預算清單）②車流示意＋回測③影像延伸（YOLO）。",
@@ -281,7 +334,7 @@ def _knowledge_faq(message: str) -> dict | None:
     if any(k in msg for k in ("三個版面", "三版面", "①②③", "頁面差", "版面差", "各頁差別")):
         return _faq(
             "【三版面差別】\n"
-            "• ①事故與建設（主）：112–113 真實／模型風險地圖、原因、改善、預算清單。不含114訓練。\n"
+            f"• ①事故與建設（主）：{_train_label()} 真實／模型風險地圖、原因、改善、預算清單。不含114訓練。\n"
             "• ②車流與回測：預算建設前後假車流；左預測、右114真實；算 Capture。\n"
             "• ③影像通報：YOLO 延伸 demo，不取代①主模型。\n"
             "切換可說「切到①／②／③」或按側欄連結。",
@@ -306,7 +359,7 @@ def _knowledge_faq(message: str) -> dict | None:
         return _faq(
             "【為什麼114不能進訓練】\n"
             "若把114真實事故拿來當特徵或排序依據，等於考試先看答案，Capture 會虛高（洩漏）。\n"
-            "本系統規定：特徵／排序／①地圖主流程只用112–113；114只在②當對照答案。\n"
+            f"本系統規定：特徵／排序／①地圖主流程只用{_train_label()}；114只在②當對照答案。\n"
             "側欄若誤勾114進訓練，後端仍會自 y_train 剔除114並標示誠實旗標。",
             [{"label": "防洩漏", "value": "114 不進①訓練"}, {"label": "回測", "value": "僅版面②"}],
         )
@@ -340,17 +393,17 @@ def _knowledge_faq(message: str) -> dict | None:
         k in msg for k in ("112", "113", "114", "115", "預測", "實際", "真實", "訓練", "回測", "資料", "年")
     ):
         return _faq(
-            "【112／113 與 114 資料分別代表什麼】\n"
-            "• 112、113＝訓練／特徵年（真實事故件數）\n"
+            f"【{_train_label()} 與 114 資料分別代表什麼】\n"
+            f"• {_train_label()}＝訓練／特徵年（真實事故件數）\n"
             "  用來建模型、算 μ／EB／風險 r、排改善優先順序。"
-            "①地圖「112／113 年件數」＝真實件數；「模型預期風險」＝用 112–113 訓出的預測，不是 114。\n"
+            f"①地圖「112／113 年件數」＝真實件數；「模型預期風險」＝用 {_train_label()} 訓出的預測，不是 114。\n"
             "• 114＝回測答案年（真實事故，對照用）\n"
             "  不參與①訓練與排序，防洩漏。②左＝模型預測、右＝114 真實，看 Capture。\n"
             "• 115＝預設向前預測年（可改）。\n"
-            "一句話：112–113 負責學與預測排序；114 負責事後對答案。",
+            f"一句話：{_train_label()} 負責學與預測排序；114 負責事後對答案。",
             [
-                {"label": "112–113", "value": "訓練／特徵（真實）"},
-                {"label": "模型預測", "value": "由 112–113 算出"},
+                {"label": "訓練年", "value": f"{_train_label()}（真實）"},
+                {"label": "模型預測", "value": f"由 {_train_label()} 算出"},
                 {"label": "114", "value": "回測答案（真實）"},
                 {"label": "115", "value": "向前預測年"},
             ],
@@ -367,23 +420,29 @@ def _knowledge_faq(message: str) -> dict | None:
         )
 
     # —— 公式短答（詳細仍走 open_algo）——
-    if any(k in msg for k in ("什麼是EB", "EB是什麼", "Empirical Bayes", "貝氏")):
+    if any(k in msg for k in ("什麼是NB", "NB是什麼", "什麼是Poisson", "負二項", "什麼是SPF")):
+        return _explain_formula("NB公式")
+    if any(k in msg for k in ("什麼是EB", "EB是什麼", "Empirical Bayes", "貝氏", "什麼是HSM", "年化EB")):
         return _explain_formula("EB公式")
     if any(k in msg for k in ("什麼是PSI", "PSI是什麼", "超額期望")):
         return _explain_formula("PSI公式")
-    if any(k in msg for k in ("什麼是CMF", "CMF是什麼", "工法係數")):
+    if any(k in msg for k in ("什麼是CMF", "CMF是什麼", "工法係數", "什麼是Δ", "少件Δ")):
         return _explain_formula("CMF公式")
-    if any(k in msg for k in ("什麼是風險", "r是什麼", "相對風險", "單位路長")):
+    if any(k in msg for k in ("什麼是風險", "r是什麼", "相對風險", "單位路長", "什麼是r_hsm")):
         return _explain_formula("相對風險")
-    if any(k in msg for k in ("什麼是μ", "mu是什麼", "y_train", "訓練件數")):
+    if any(k in msg for k in ("什麼是μ", "mu是什麼", "y_train", "訓練件數", "什麼是φ")):
         return _faq(
-            "【μ 與 y_train】\n"
-            "• μ（mu_nb）＝模型依路長／特徵估的「這類路口平常大概幾件」。\n"
-            "• y_train＝112＋113 真實件數。\n"
-            "• EB＝兩者加權：資料多、μ不穩時更信 y_train。\n"
-            "排序看 r＝EB／L，不是看單一μ。",
-            [{"label": "μ", "value": "模型平常水準"}, {"label": "y_train", "value": "112+113真實"}],
-            [{"type": "open_algo", "mark": "eb"}],
+            "【μ／y_train／φ】\n"
+            "• μ＝NB／Poisson 估的「這類路口平常大概幾件」。\n"
+            f"• y_train＝{_train_label()} 真實件數合計。\n"
+            "• φ＝離散參數；EB 權重 w＝1/(1+訓練期合計 μ/φ)。\n"
+            "資料多、μ不穩 → 更信 y_train。排序看 r，不是單一 μ：新模型用「每處每年期望件數」（年化 EB，不除以路長）；匯入自有事故或整個縣市的專案用 EB／路長 L。",
+            [
+                {"label": "μ", "value": "模型平常水準"},
+                {"label": "y_train", "value": f"{_train_label()}真實合計"},
+                {"label": "φ", "value": "離散／EB權重"},
+            ],
+            [{"type": "open_algo", "mark": "eb"}, {"type": "spotlight", "selector": '[data-agent="eb"]', "ms": 4200}],
         )
 
     # —— 預算／排序 ——
@@ -416,7 +475,7 @@ def _knowledge_faq(message: str) -> dict | None:
             "【漏網】\n"
             "指「113熱點前段沒抓到、但模型有抓、且114真的變多／仍高」這類對照案例，"
             "用來說明「只看去年熱點」可能漏掉的地方。\n"
-            "永康示範主案例常提西勢路；可按「漏網」或側欄「定位漏網」看地圖。"
+            f"目前主案例是「{missed_public()['place']}」；可按「漏網」或側欄「定位漏網」看地圖。"
             "另有熱點有、模型也高但後續未必最急的情況，需搭配現場判斷。",
             [{"label": "漏網", "value": "熱點未進前段但模型有"}],
         )
@@ -439,13 +498,18 @@ def _knowledge_faq(message: str) -> dict | None:
     ):
         return _faq(
             "【重要限制（請一定知道）】\n"
-            "• 無全市 AADT／完整車流量 → 風險分母用路長 L（路口約50m代理）。\n"
+            "• 無全市 AADT／完整車流量 → 無法算「每輛車的風險」，只能比較地點的事故多寡。\n"
             "• CMF 來自國外文獻示意，未經臺南施工前後校正 → 只排序參考，不保證少件。\n"
             "• 訓練期件數＜5 → 不解讀工法，建議先勘查。\n"
             "• 高快速／聯外需獨立 SPF，混市區模型會偏弱。\n"
             "• ②假車流、③YOLO＝延伸demo，不是①主預測。\n"
-            "本系統是決策原型：縮小勘查清單，不是自動施工證明。",
-            [{"label": "分母", "value": "路長L"}, {"label": "CMF", "value": "未本地校正"}],
+            "本系統是決策原型：縮小勘查清單，不是自動施工證明。已打開側欄「決策原型限制」。",
+            [{"label": "分母", "value": "無車流量"}, {"label": "CMF", "value": "未本地校正"}],
+            [
+                {"type": "navigate", "page": "/"},
+                {"type": "open_honesty"},
+                {"type": "spotlight", "selector": "#honestyCard", "ms": 4500},
+            ],
         )
 
     # —— 資料處理 ——
@@ -455,7 +519,7 @@ def _knowledge_faq(message: str) -> dict | None:
             "1) 去重：同一天同時段同類別、經緯度到小數五位相同→併一筆，避免灌水。\n"
             "2) 吸附：事故先貼最近路口（25m），其餘貼路段（30m），才能按單元計件。\n"
             "3) 示範永康定位成功率約87%；他市依匯入／raw品質而變。\n"
-            "接著才用112–113計 y_train、估μ、算EB。",
+            f"接著才用{_train_label()}計 y_train、估μ、算EB。",
             [{"label": "路口", "value": "25m"}, {"label": "路段", "value": "30m"}],
         )
 
@@ -475,7 +539,7 @@ def _knowledge_faq(message: str) -> dict | None:
             "【怎麼匯入】\n"
             "1) 按「匯入資料」或跟我說要哪個「縣市＋行政區」。\n"
             "2) 側欄選／新建專案→選事故或施工→選CSV／Excel（需 lat/lon）→匯入。\n"
-            "3) 可用「篩選／刪除列」清錯列；再按「開始計算」（建議訓練112–113、預測115）。\n"
+            "3) 可用「篩選／刪除列」清錯列；再按「開始計算」（匯入自有事故時用舊版算法，訓練112–113）。\n"
             "不改原永康內建檔；資料在 user_projects。",
             [{"label": "必要欄", "value": "lat/lon"}],
             [{"type": "navigate", "page": "/"}, {"type": "open_import"}],
@@ -497,7 +561,7 @@ def _knowledge_faq(message: str) -> dict | None:
     ):
         return _faq(
             "【③影像／YOLO】\n"
-            "YOLOv8n 做影像風險與通報延伸demo，可示範違規／嚴重度示意。\n"
+            "YOLOv8n 延伸demo：可上傳圖／短片、貼 YouTube 連結或圖片網址分析，產出標註幀＋風險等級＋模擬通報稿。\n"
             "它不是①的主預測模型；主排序仍是 NB＋EB。\n"
             "可說「切到③」查看。",
             [{"label": "主模型", "value": "NB＋EB"}, {"label": "YOLO", "value": "延伸"}],
@@ -529,7 +593,7 @@ def _knowledge_faq(message: str) -> dict | None:
     if any(k in msg for k in ("LightGBM", "對照算法", "為什麼不用樹模", "R²", "準確率")):
         return _faq(
             "【對照算法／指標】\n"
-            "主排序＝NB＋EB。LightGBM Poisson 只做對照：比 Capture＠10／20／30% 與 MAE／RMSE。\n"
+            "主排序＝跨區環境基準＋EB。對照組是 113 熱點、四年歷史件數、純環境基準與隨機，比 Capture＠10／20／30%。\n"
             "計數資料不以 R² 當主指標；也不講「分類準確率」。重點是有沒有抓到答案年事故（Capture）。",
             [{"label": "主排序", "value": "NB＋EB"}, {"label": "主指標", "value": "Capture"}],
         )
@@ -554,35 +618,62 @@ def _knowledge_faq(message: str) -> dict | None:
 def _page_help(page: str) -> dict:
     if page.startswith("/traffic"):
         reply = (
-            "版面②：車流／回測與建設預算。\n"
-            "- 用模型風險排序建設方案，看施工前後假車流。\n"
-            "- 114（或專案預測年）只作對比，不進訓練特徵。\n"
-            "- 可請我切預算、加入建設、解釋路段。"
-        )
-        return {"reply": reply, "facts": [{"label": "版面", "value": "② 車流／回測"}], "ui_actions": []}
-    if page.startswith("/vision"):
-        reply = (
-            "版面③：影像延伸示範（YOLO／示意嚴重度）。\n"
-            "- 與①②風險排序互補，不取代主模型。\n"
-            "- 可請我切回①或②。"
+            "【本頁②在做什麼】呈現／回測頁，證明①排序有用。\n"
+            "• Capture：訓練年預測 vs 答案年涵蓋率（非分類準確率）\n"
+            "• 預算建設清單 → 假車流施工前／後對照（示意，非路況感測）\n"
+            "• 左預測／右答案年地圖，方便講對上與漏網\n"
+            "可問「解釋Capture」「解釋此地」「施工前／後車流」，或按「導覽」。"
         )
         return {
             "reply": reply,
-            "facts": [{"label": "版面", "value": "③ 影像"}],
-            "ui_actions": [],
+            "facts": [
+                {"label": "版面", "value": "② 呈現／回測"},
+                {"label": "主證據", "value": "Capture＋對照圖"},
+            ],
+            "ui_actions": [
+                {"type": "spotlight", "selector": "#capMetrics,#flowMaps,#residUnderTable", "ms": 4200}
+            ],
+        }
+    if page.startswith("/vision"):
+        reply = (
+            "【本頁③在做什麼】影像延伸 Demo，不是主排序。\n"
+            "• YouTube／本地／上傳 → YOLO 人車機＋代理風險等級\n"
+            "• 「一條規則→通報文案」可口述模擬通報（只寫 log，非真 110）\n"
+            "• 右側「對讀①」＝目前分析範圍路段卡；示範片路口可能不同\n"
+            "可問「規則到通報」「公式解釋」或「切到①」。"
+        )
+        return {
+            "reply": reply,
+            "facts": [
+                {"label": "版面", "value": "③ 影像 Demo"},
+                {"label": "定位", "value": "延伸／非主模型"},
+            ],
+            "ui_actions": [
+                {"type": "spotlight", "selector": "#ruleStoryPanel,#sharedRisk,#linkedBox", "ms": 4200}
+            ],
         }
     reply = (
-        "版面①：事故與建設主作品。\n"
-        "- 地圖顯示訓練年真實件數或模型相對風險 r。\n"
-        "- 側欄可選縣市、專案資料夾、匯入事故／施工、開始計算（→115）。\n"
-        "- 可請我解釋此地、建議改善、開匯入區、切圖層。"
+        "【本頁①在做什麼】主作品：風險地圖＋原因＋有限預算先修哪。\n"
+        f"• 只用 {_train_label()} 訓練／排序；114 不進①（防洩漏）\n"
+        "• 地圖、預算與回測都用同一個年化 EB；匯入自有事故或整個縣市的專案地圖用舊 EB／r\n"
+        "• 側欄有公式、決策原型限制、縣市／專案匯入\n"
+        "可問「公式解釋」「解釋Capture」「定位漏網」「決策原型限制」，或按「完整導覽」。"
     )
-    return {"reply": reply, "facts": [{"label": "版面", "value": "① 主作品"}], "ui_actions": []}
+    return {
+        "reply": reply,
+        "facts": [
+            {"label": "版面", "value": "① 主作品"},
+            {"label": "主模型", "value": "NB＋EB"},
+        ],
+        "ui_actions": [
+            {"type": "spotlight", "selector": "#map,#budgetTable,#honestyCard", "ms": 4200}
+        ],
+    }
 
 
 def _project_context(active_project_id: str | None) -> dict | None:
     try:
-        from web.projects import get_active_project, list_projects, read_manifest
+        from web.projects import get_active_project, read_manifest
 
         if active_project_id:
             try:
@@ -600,7 +691,10 @@ def _explain_formula(message: str) -> dict:
     topic_key = None
     topic_label = "EB"
     mark = "eb"
-    for k, (lab, mk) in _FORMULA_TOPICS.items():
+    if low.strip() == "r":
+        topic_key = mark = "r"
+        topic_label = "r"
+    for k, (lab, mk) in ({} if topic_key else _FORMULA_TOPICS).items():
         if k in low or k in msg:
             topic_key = mk
             topic_label = lab
@@ -611,15 +705,14 @@ def _explain_formula(message: str) -> dict:
         or msg.strip() in {"公式", "公式解釋"}
     ) and not topic_key
     if overview or (topic_key is None and "公式" in msg):
-        # 總覽
         reply = (
-            "主排序公式一覽（HSM 概念）：\n"
-            "• EB＝w·μ＋(1−w)·y_train｜w＝1/(1+μ/φ) → 期望事故\n"
-            "• PSI＝EB−μ → 超額／改善潛力\n"
-            "• r＝EB/L → 單位路長風險（排序主軸）\n"
-            "• Capture@k → 前 k% 抓到多少答案年事故\n"
-            "• CMF：μ_after＝EB·(1−p+p·CMF) → 僅排序參考\n"
-            "已幫你打開側欄「① 主算法」，並高亮公式區。"
+            "【公式總覽｜可直接口述】\n"
+            "主模型＝NB／Poisson 估 μ，再做 EB 融合真實件數。\n"
+            "• μ：由其他行政區的路網與周邊事故學來\n"
+            "• 排序 r：新模型用「每處每年期望件數」（年化 EB，不除以路長）；匯入自有事故或整個縣市的專案用 EB／路長 L\n"
+            "• PSI＝EB_annual−μ｜Capture@k＝前 k% 涵蓋答案年事故\n"
+            "• 預算 Δ≈EB_annual·p·(1−CMF)（只協助排序，非施工保證）\n"
+            "已打開側欄①主算法。"
         )
         mark = "eb"
         topic_label = "公式總覽"
@@ -630,35 +723,47 @@ def _explain_formula(message: str) -> dict:
             topic_label = "EB"
             mark = "eb"
         texts = {
+            "nb": (
+                "NB／Poisson 先估「這類路口平常大概幾件」μ（SPF）。\n"
+                "計數資料離散用 φ（越大越接近 Poisson）。μ 不是最終排序，"
+                "還要和訓練期真實件數做 EB 融合。新模型的 μ 由其他行政區學來。"
+            ),
             "eb": (
-                "EB（Empirical Bayes）把「模型平常水準 μ」與「訓練期真實件數 y_train」加權：\n"
-                "EB = w·μ + (1−w)·y_train，w = 1/(1+μ/φ)。\n"
-                "μ 愈不穩、真實件數愈多 → 愈相信 y_train。排序／預算都用 EB。"
+                "EB（Empirical Bayes）融合模型 μ 與訓練真實 y_train：\n"
+                "EB_annual = [w·(μ·Y) + (1−w)·y_train] ÷ Y，w = 1/(1+μ·Y/φ)，Y＝訓練年數。\n"
+                "結果是「每處每年期望件數」，用來排序、算預算與回測。\n"
+                "μ 不穩、真實件數多 → 更信 y_train。匯入自有事故或整個縣市的專案，地圖仍用舊版未年化的 EB。"
             ),
             "psi": (
-                "PSI（Potential for Safety Improvement）＝ EB − μ。\n"
-                "表示比「同類平常」多出的期望件數，愈高愈值得改善；不是保證減量。"
+                "PSI（Potential for Safety Improvement）＝ EB_annual − μ。\n"
+                "比「同類平常」多出的期望件數＝改善潛力；愈高愈值得排進預算。"
+                "不是保證施工後一定少幾件。"
             ),
             "r": (
-                "相對風險 r＝EB / L。\n"
-                "無全市 AADT 時用路長 L 當分母；路口 L 用 50m 代理。地圖「模型預期風險」主要看 r。"
+                "風險 r 是地圖與清單的排序依據：新模型用「每處每年期望件數」（年化 EB，不除以路長）；匯入自有事故或整個縣市的專案用 EB／路長 L。\n"
+                "無全市 AADT，所以 r 不是「每輛車的風險」，車多的路口自然較高。"
             ),
             "capture": (
-                "Capture@k：依風險排前 k% 的單元，能涵蓋答案年多少真實事故。\n"
-                "愈高愈會抓熱點；不是分類準確率。詳細數字可到版面②回測。"
+                "Capture@k：依風險排前 k% 的單元，涵蓋答案年多少真實事故。\n"
+                "愈高愈會抓熱點；不是分類準確率、也不是 accuracy。"
+                "詳細數字與曲線請看版面②（或問「解釋Capture」）。"
             ),
             "cmf": (
-                "CMF（Crash Modification Factor）：μ_after = EB·(1−p+p·CMF)。\n"
-                "p＝工法適用事故型態占比。國外文獻係數，未經本地前後校正 → 只協助排序，非施工保證。"
+                "CMF（Crash Modification Factor）來自文獻；本系統用少件 Δ 排序：\n"
+                "Δ ≈ EB_annual · p · (1−CMF)，p＝工法適用事故型態占比。\n"
+                "未做臺南前後校正 → 只協助「先修哪」，不是施工保證。"
             ),
         }
         reply = texts.get(topic_key, texts["eb"])
-        reply = f"【{topic_label}】\n{reply}\n已幫你打開並高亮側欄對應公式。"
+        reply = f"【{topic_label}】\n{reply}\n已打開並高亮側欄對應公式。"
+    sel = f'[data-agent="{mark}"]' if mark != "nb" else '.side-algo [data-agent="nb"],.side-algo details'
     actions = [
         {"type": "navigate", "page": "/"},
-        {"type": "open_algo", "mark": mark},
-        {"type": "spotlight", "selector": f'[data-agent="{mark}"]', "ms": 4200},
+        {"type": "open_algo", "mark": mark if mark != "overview" else "eb"},
+        {"type": "spotlight", "selector": sel if mark != "overview" else '[data-agent="eb"]', "ms": 4500},
     ]
+    if "已打開" not in reply and "已幫你打開" not in reply:
+        reply = reply.rstrip() + "\n（公式錨點在版面①側欄；若你在②③會先切回①再高亮。）"
     return {
         "reply": reply,
         "facts": [{"label": "公式", "value": topic_label}],
@@ -672,38 +777,60 @@ def _parse_city_district(message: str) -> tuple[dict | None, str | None]:
     cities = list_cities().get("cities") or []
     # 長 label 優先
     ordered = sorted(cities, key=lambda c: -len(str(c.get("label") or "")))
-    hit_city = None
-    for c in ordered:
-        lab = str(c.get("label") or "")
-        if not lab:
-            continue
-        if lab in msg or lab.replace("臺", "台") in message:
-            hit_city = c
-            break
-        # 簡稱：新北、北市、高雄…
-        short = lab.replace("縣", "").replace("市", "")
-        if len(short) >= 2 and short in msg:
-            hit_city = c
-            break
-    if not hit_city:
+    # 先比對全名，再比對簡稱；否則「嘉義縣」「新竹縣」會被同名的市搶走
+    hits = [c for c in ordered if c.get("label") and str(c["label"]) in msg]
+    if hits:
+        hits = hits[:1]
+        rest = msg.replace(str(hits[0]["label"]), "", 1)
+    else:
+        rest = msg
+        for c in ordered:
+            short = re.sub(r"[縣市]$", "", str(c.get("label") or ""))
+            if len(short) >= 2 and short in msg:
+                hits.append(c)
+                rest = rest.replace(short, "", 1)
+    if not hits:
         return None, None
-    dist = None
+    # 只接受該縣市實際存在的行政區（避免把「切到臺中市」當成區名）
+    for c in hits:
+        for d in sorted(_district_names(c), key=len, reverse=True):
+            if d and (d in rest or d in msg.replace(str(c["label"]), "")):
+                return c, d
+    return hits[0], None
+
+
+def _district_names(city: dict) -> list[str]:
     try:
-        dlist = list_districts(hit_city["id"]).get("districts") or []
+        return list_districts(city["id"]).get("districts") or []
     except Exception:
-        dlist = []
-    for d in sorted(dlist, key=len, reverse=True):
-        if d and d in msg:
-            dist = d
+        return []
+
+
+def _districts_in_text(msg: str) -> tuple[str | None, list[dict]]:
+    """文字裡最長的行政區名，以及擁有該區名的縣市。"""
+    owners: dict[str, list[dict]] = {}
+    for c in list_cities().get("cities") or []:
+        for d in _district_names(c):
+            if d and d in msg:
+                owners.setdefault(d, []).append(c)
+    if not owners:
+        return None, []
+    best = max(owners, key=len)
+    return best, owners[best]
+
+
+def _is_bare_place(msg: str) -> bool:
+    """整句只有縣市／行政區名（例：新北市汐止區、汐止區）。"""
+    text = re.sub(r"\s+", "", (msg or "").replace("台", "臺"))
+    city, dist = _parse_city_district(text)
+    if not city:
+        dist, _ = _districts_in_text(text)
+        return bool(dist) and text == dist
+    for token in (str(city.get("label") or ""), re.sub(r"[縣市]$", "", str(city.get("label") or ""))):
+        if token in text:
+            text = text.replace(token, "", 1)
             break
-    if not dist:
-        m = re.search(r"([\u4e00-\u9fff]{1,4}[區鄉鎮市])", msg)
-        if m:
-            cand = m.group(1)
-            # 避免把「新北市」當區
-            if cand not in {hit_city.get("label"), str(hit_city.get("label") or "").replace("臺", "台")}:
-                dist = cand
-    return hit_city, dist
+    return text == (dist or "")
 
 
 def _clean_road_token(raw: str) -> str | None:
@@ -846,7 +973,7 @@ def _add_roads_to_construction(message: str, *, page: str) -> dict | None:
     actions: list[dict] = []
     if not str(page).startswith("/traffic"):
         actions.append({"type": "navigate", "page": "/traffic"})
-        actions.append({"type": "set_flow_view", "view": "compare"})
+        actions.append({"type": "set_flow_view", "view": "duo"})
     for i, h in enumerate(found[:5]):
         pub = _segment_public(h["segment_id"]) or {}
         lines.append(
@@ -926,7 +1053,7 @@ def _places_tour(message: str, *, page: str) -> dict | None:
     target_page = "/traffic" if want_p2 or "車流" in message or "回測" in message else page
     if target_page.startswith("/traffic") and not str(page).startswith("/traffic"):
         actions.append({"type": "navigate", "page": "/traffic"})
-        actions.append({"type": "set_flow_view", "view": "compare"})
+        actions.append({"type": "set_flow_view", "view": "duo"})
     elif not str(page).startswith("/") or page.startswith("/vision"):
         actions.append({"type": "navigate", "page": "/"})
 
@@ -968,20 +1095,15 @@ def _places_tour(message: str, *, page: str) -> dict | None:
     return {"reply": reply, "facts": facts, "ui_actions": actions}
 
 
-def _find_city_by_district_name(district: str) -> dict | None:
-    """只說行政區時，反查屬於哪個縣市（唯一命中才回）。"""
-    d = (district or "").strip()
-    if not d:
-        return None
-    hits = []
-    for c in list_cities().get("cities") or []:
-        try:
-            dlist = list_districts(c["id"]).get("districts") or []
-        except Exception:
-            dlist = []
-        if d in dlist:
-            hits.append(c)
-    return hits[0] if len(hits) == 1 else None
+
+def _shown_district(city_id: str, district: str | None) -> str | None:
+    """切到該縣市後實際會顯示的行政區（未算過的區會退回該縣市已就緒的區）。"""
+    from web.projects import find_ready_project_for_city
+
+    if city_id == "tainan" and district in (None, "", "永康區"):
+        return "永康區"
+    hit = find_ready_project_for_city(city_id, district)
+    return str(hit.get("district") or "") if hit else ("永康區" if city_id == "tainan" else None)
 
 
 def _district_ask_reply(city: dict) -> dict:
@@ -1020,6 +1142,9 @@ def _import_or_run_geo(message: str) -> dict | None:
     msg = (message or "").strip()
     want_import = any(k in msg for k in ("匯入", "上傳", "載入資料", "導入", "匯入資料"))
     want_run = any(k in msg for k in ("開始計算", "重算", "跑模型", "計算該區", "幫我算"))
+    # 「計算高雄市三民區」也是開始計算；問「怎麼計算」則不是
+    if "計算" in msg and not any(k in msg for k in ("怎麼", "如何", "多久", "什麼", "說明")):
+        want_run = want_run or bool(_parse_city_district(msg)[1])
     # 純「匯入資料」：先問要哪個縣市／行政區
     if want_import and msg in {"匯入", "匯入資料", "上傳", "導入", "載入資料", "我要匯入"}:
         return {
@@ -1036,10 +1161,7 @@ def _import_or_run_geo(message: str) -> dict | None:
         }
 
     # 承接「請回覆縣市＋行政區」：純地名也當匯入
-    looks_like_place_reply = bool(
-        re.fullmatch(r"[\u4e00-\u9fff]{2,12}", msg.replace("台", "臺"))
-        and ("區" in msg or "市" in msg or "鄉" in msg or "鎮" in msg)
-    )
+    looks_like_place_reply = _is_bare_place(msg)
     if looks_like_place_reply and not want_run and not any(
         k in msg for k in ("切到", "切換", "改成", "改為", "分析", "打開", "解釋", "建議", "公式")
     ):
@@ -1051,17 +1173,15 @@ def _import_or_run_geo(message: str) -> dict | None:
     city, district = _parse_city_district(msg)
     if not city:
         # 只給行政區，例如「汐止區」
-        m = re.search(r"([\u4e00-\u9fff]{1,4}[區鄉鎮市])", msg.replace("台", "臺"))
-        if m:
-            only_dist = m.group(1)
-            city = _find_city_by_district_name(only_dist)
-            if city:
-                district = only_dist
+        only_dist, owners = _districts_in_text(msg.replace("台", "臺"))
+        if only_dist:
+            if len(owners) == 1:
+                city, district = owners[0], only_dist
             elif want_import:
                 return {
                     "reply": (
                         f"「{only_dist}」對應到多個或不明確縣市，"
-                        f"請改寫成「縣市＋行政區」，例如「新北市{only_dist}」。"
+                        f"請改寫成「縣市＋行政區」，例如「{owners[0]['label']}{only_dist}」。"
                     ),
                     "facts": [],
                     "ui_actions": [],
@@ -1100,6 +1220,9 @@ def _import_or_run_geo(message: str) -> dict | None:
         {"label": "縣市", "value": label},
         {"label": "行政區", "value": district or "（全市／未指定）"},
     ]
+    if not (want_run or want_import):
+        # 單純切換：整頁重載，地圖與資料才會一起換
+        actions[1]["reload"] = True
     if want_run or (want_import and "計算" in msg):
         actions.append(
             {
@@ -1114,7 +1237,7 @@ def _import_or_run_geo(message: str) -> dict | None:
         reply = (
             f"已設定 {label}"
             + (f"／{district}" if district else "")
-            + "，並啟動「開始計算」（112–113→115）。"
+            + "，並啟動「開始計算」（訓練 110–113，114 只當答案）。"
             "側欄會顯示進度；完成後可切專案看地圖。若要用自己的 CSV，可再說「匯入資料」。"
         )
     elif want_import:
@@ -1135,6 +1258,9 @@ def _import_or_run_geo(message: str) -> dict | None:
             + ("（就緒）" if ready else "（未就緒：可匯入或開始計算）")
             + "。"
         )
+        shown = _shown_district(str(city["id"]), district)
+        if district and shown and shown != district:
+            reply += f"\n注意：{district}尚未計算，目前先顯示已就緒的「{shown}」；可說「計算{label}{district}」。"
         if not ready:
             actions.append({"type": "open_import"})
     return {"reply": reply, "facts": facts, "ui_actions": actions}
@@ -1156,6 +1282,29 @@ def rule_chat(
 
     if any(k in msg for k in ("本頁", "這個版面", "在做什麼", "說明版面")):
         return _page_help(page)
+
+    # 誠實卡捷徑須先於 FAQ「限制」關鍵字，否則會被通用限制文案吃掉且不開卡
+    if any(k in msg for k in ("誠實限制", "誠實卡", "限制卡", "決策原型限制", "無AADT", "無 aadt")):
+        return {
+            "reply": (
+                "【決策原型限制｜可口述】本系統是決策原型，不是施工保證：\n"
+                "1) 無全市 AADT → 不能算每輛車的風險，只能比地點的期望件數\n"
+                "2) CMF 未做臺南前後校正 → 只協助排序\n"
+                "3) 訓練期件數＜5 → 不解讀工法\n"
+                "4) 影像／假車流是延伸 demo，主模型仍是 NB＋EB\n"
+                "已為你打開側欄「決策原型限制」。"
+            ),
+            "facts": [
+                {"label": "AADT", "value": "無"},
+                {"label": "CMF", "value": "未本地校正"},
+                {"label": "件數＜5", "value": "不解讀"},
+            ],
+            "ui_actions": [
+                {"type": "navigate", "page": "/"},
+                {"type": "open_honesty"},
+                {"type": "spotlight", "selector": "#honestyCard", "ms": 4800},
+            ],
+        }
 
     if any(k in msg for k in ("施工前假車流", "施工前車流", "看施工前")):
         return {
@@ -1259,12 +1408,46 @@ def rule_chat(
         return explain_segment(selected_segment_id)
     if any(k in msg for k in ("建議改善", "如何改善", "怎麼改", "建議修改", "工法建議")):
         return suggest_treatment(selected_segment_id)
-    if any(k in msg for k in ("漏網", "西勢")):
+    if any(k in msg for k in ("漏網", "定位漏網")):
         m = missed_public()
         out = explain_segment(m.get("segment_id"))
         out["reply"] = (m.get("story") or "") + "\n\n" + out.get("reply", "")
         return out
-    if "capture" in low or "涵蓋" in msg or "回測" in msg:
+    if any(k in msg for k in ("第二示範", "臺北中山", "台北中山", "換縣市示範")):
+        return {
+            "reply": "切到第二示範區：臺北市中山區（預載專案）。證明可換縣市／專案，不是只鎖永康。",
+            "facts": [{"label": "示範②", "value": "臺北中山"}],
+            "ui_actions": [{"type": "set_city", "city_id": "taipei", "district": "中山區"}],
+        }
+    if any(k in msg for k in ("規則到通報", "規則→通報", "通報文案")):
+        return {
+            "reply": (
+                "【一條規則→通報文案】\n"
+                "人車衝突每次 +3；分數≥9→高。播到事故當下或按「產生通報文案」，"
+                "會產出可口述的模擬通報稿（只寫 log，非真 110）。這是③延伸 demo，不是主模型。"
+            ),
+            "facts": [
+                {"label": "規則", "value": "衝突+3／≥9高"},
+                {"label": "輸出", "value": "模擬通報稿"},
+            ],
+            "ui_actions": [
+                {"type": "navigate", "page": "/vision"},
+                {"type": "spotlight", "selector": "#ruleStoryPanel,#alertCopyBox", "ms": 5000},
+            ],
+        }
+    if any(k in msg for k in ("解釋Capture", "解釋 capture", "Capture@10%", "什麼是Capture")) or (
+        ("capture" in low or "涵蓋" in msg) and "回測" not in msg
+    ):
+        reply, facts = _capture_facts()
+        return {
+            "reply": reply + "\n①地圖上方有摘要晶片；要講曲線請到②（或說「回測」）。",
+            "facts": facts,
+            "ui_actions": [
+                {"type": "spotlight", "selector": "#mapCaptureChip,#budgetSense,#sideCapture,#capMetrics", "ms": 4800},
+                {"type": "open_algo", "mark": "capture"},
+            ],
+        }
+    if "回測" in msg:
         reply, facts = _capture_facts()
         return {"reply": reply, "facts": facts, "ui_actions": [{"type": "navigate", "page": "/traffic"}]}
     if "匯入" in msg or "上傳" in msg:
@@ -1286,20 +1469,26 @@ def rule_chat(
             }
         except Exception:
             pass
-    if "預算" in msg or "1000" in msg or ("建設" in msg and "加入" not in msg and "匯入" not in msg):
-        tier = 1000
-        m = re.search(r"(\d{3,5})", msg)
+    if "預算" in msg or "1000" in msg or "5000" in msg or ("建設" in msg and "加入" not in msg and "匯入" not in msg):
+        tier = 5000 if ("示範" in msg or "5000" in msg) else 1000
+        m = re.search(r"(\d{3,})", msg.replace(",", "").replace("，", ""))
         if m:
             tier = int(m.group(1))
-            if tier < 100:
-                tier = 1000
+            # 可用範圍 100–10,000 萬（1 億）
+            tier = max(100, min(10_000, tier))
+        stay = "示範" in msg or "5000" in msg or page in ("/", "")
+        actions = [{"type": "set_budget_tier", "tier": tier}]
+        if not stay:
+            actions.insert(0, {"type": "navigate", "page": "/traffic"})
+        else:
+            actions.append({"type": "spotlight", "selector": "#budgetTable,#budgetSense", "ms": 4000})
         return {
-            "reply": f"已幫你切到預算約 {tier} 萬，並載入預設建設方案（可到②看施工前後）。",
+            "reply": (
+                f"已切到預算約 {tier} 萬"
+                + ("（示範檔位，地圖綠框與清單同步）。" if stay else "，並載入建設方案（可到②看施工前後）。")
+            ),
             "facts": [{"label": "預算檔", "value": f"{tier} 萬"}],
-            "ui_actions": [
-                {"type": "navigate", "page": "/traffic"},
-                {"type": "set_budget_tier", "tier": tier},
-            ],
+            "ui_actions": actions,
         }
     if "加入建設" in msg or "納入建設" in msg or "一鍵建設" in msg:
         # 若句中有路名，上面 _add_roads_to_construction 已處理；此處僅「目前選取」
@@ -1334,7 +1523,7 @@ def rule_chat(
         return {
             "reply": f"幫你切換圖層篩選：{key}。",
             "facts": [],
-            "ui_actions": [{"type": "toggle_layer", "id": key, "value": True}, {"type": "navigate", "page": "/"}],
+            "ui_actions": [{"type": "navigate", "page": "/"}, {"type": "toggle_layer", "id": key, "value": True}],
         }
 
     if "縣市" in msg or "切市" in msg or "計算" in msg or any(
@@ -1508,6 +1697,7 @@ _ALLOWED_ACTION_TYPES = {
     "start_tour",
     "start_city_run",
     "open_algo",
+    "open_honesty",
     "spotlight",
     "scroll_to",
 }
@@ -1675,7 +1865,7 @@ def _llm_enhance(
         "你是臺灣路口風險系統的操作助理，必須使用「臺灣繁體中文」回答（不可用簡體字，"
         "例如用「軟體／資訊／裡面／設定／按鈕／專案／匯入」，不用「软件／信息／里面／设置／按钮／项目／导入」）。\n"
         "固定知識（答年分／資料題必用）：\n"
-        "• 112、113＝訓練／特徵年真實事故，用來建模與排序；①的「模型預期風險」也來於此。\n"
+        f"• {_train_label()}＝訓練／特徵年真實事故，用來建模與排序；①的「模型預期風險」也來於此。\n"
         "• 114＝回測答案年真實事故，不進①訓練；②左預測、右114真實對照。\n"
         "• 115＝預設向前預測年。不可把114當訓練答案否則洩漏。\n"
         "規則：\n"
@@ -1690,7 +1880,7 @@ def _llm_enhance(
         '- {"type":"focus_segment","segment_id":"...","animate":true}\n'
         '- {"type":"toggle_layer","id":"layer|ped|moto|night|school|ix|seg","value":true|false}\n'
         '- {"type":"set_budget_tier","tier":100|1000|10000}\n'
-        '- {"type":"set_flow_view","view":"before"|"after"|"compare"}\n'
+        '- {"type":"set_flow_view","view":"before"|"after"|"duo"}\n'
         '- {"type":"open_import"}\n'
         '- {"type":"add_construction","segment_id":"..."}\n'
         '- {"type":"set_city","city_id":"...","district":"...","allow_unready":true,"reload":false}\n'
@@ -1722,12 +1912,12 @@ def _llm_enhance(
             "project": proj,
             "knowledge": {
                 "y112_y113": "訓練／特徵年真實事故；建模與①預測風險來源",
-                "model_pred": "由112–113訓練得到的預期風險／EB，不是114答案",
+                "model_pred": f"由{_train_label()}訓練得到的預期風險／EB，不是114答案",
                 "y114": "回測答案年真實事故；只在②對照；不進①訓練",
                 "y115": "預設向前預測年",
                 "leak": "114進訓練會標籤洩漏、Capture虛高",
-                "rank": "r=EB/L → 型態+CMF → 預算內效益/成本",
-                "limits": "無全市AADT用L；CMF未本地校正；樣本<5不解讀工法；YOLO/假車流非主模型",
+                "rank": "r(新模型=每處年化EB；舊算法專案=EB/L) → 型態+CMF → 預算內效益/成本",
+                "limits": "無全市AADT；CMF未本地校正；樣本<5不解讀工法；YOLO/假車流非主模型",
                 "pages": "①主作品 ②回測+假車流 ③YOLO延伸",
             },
         },
@@ -1940,7 +2130,7 @@ def chat(
     # 知識 FAQ／工法說明已完整 → 不經 LLM；其餘開放題才用 LLM 補答
     fact0 = str((base.get("facts") or [{}])[0].get("label") or "")
     is_faq = bool(faq) or fact0 in {
-        "112–113",
+        "訓練年",
         "公式",
         "目錄",
         "主模型",

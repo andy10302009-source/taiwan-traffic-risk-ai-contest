@@ -1,17 +1,150 @@
 function _forceMapBoxHeight(el) {
   // Leaflet 會在同一元素加 .leaflet-container；舊 CSS 的 height:100%!important
   // 曾把地圖壓成 ~1px。用 inline !important 鎖定可視高度。
-  let h = "820px";
+  let h = "var(--map-h)";
   if (el.classList.contains("sm")) h = "420px";
-  else if (el.classList.contains("md")) h = "560px";
-  else if (el.classList.contains("lg") || el.classList.contains("map-box")) h = "820px";
+  else if (el.classList.contains("md")) h = "var(--map-h-md)";
+  else if (el.classList.contains("lg") || el.classList.contains("map-box")) h = "var(--map-h)";
   el.style.setProperty("height", h, "important");
   el.style.setProperty("min-height", h, "important");
   el.style.setProperty("width", "100%", "important");
   el.style.setProperty("display", "block", "important");
 }
 
-function createBaseMap(elId, center, bounds) {
+function _haversineM(aLat, aLon, bLat, bLon) {
+  const R = 6371000;
+  const toR = Math.PI / 180;
+  const dLat = (bLat - aLat) * toR;
+  const dLon = (bLon - aLon) * toR;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(aLat * toR) * Math.cos(bLat * toR) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/** 中位最近鄰距離（公尺）→ 用來推「點不會黏在一起」的縮放 */
+function medianNearestNeighborM(points) {
+  const pts = (points || [])
+    .filter((p) => p && p.lat != null && p.lon != null)
+    .map((p) => [Number(p.lat), Number(p.lon)])
+    .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  const n = pts.length;
+  if (n < 3) return null;
+  // 抽樣上限，避免上百點時 O(n²) 拖慢
+  const step = n > 120 ? Math.ceil(n / 100) : 1;
+  const sample = [];
+  for (let i = 0; i < n; i += step) sample.push(pts[i]);
+  const nn = [];
+  for (let i = 0; i < sample.length; i++) {
+    let best = Infinity;
+    for (let j = 0; j < sample.length; j++) {
+      if (i === j) continue;
+      const d = _haversineM(sample[i][0], sample[i][1], sample[j][0], sample[j][1]);
+      if (d > 0 && d < best) best = d;
+    }
+    if (Number.isFinite(best) && best < Infinity) nn.push(best);
+  }
+  if (!nn.length) return null;
+  nn.sort((a, b) => a - b);
+  return nn[Math.floor(nn.length / 2)];
+}
+
+/** 讓中位點距在畫面上約 targetPx 像素（永康路口密，常需要 14–16） */
+function zoomForPointSeparation(points, targetPx) {
+  const nn = medianNearestNeighborM(points);
+  if (!nn || nn < 5) return null;
+  const pts = points.filter((p) => p.lat != null && p.lon != null);
+  const midLat =
+    pts.reduce((s, p) => s + Number(p.lat), 0) / Math.max(1, pts.length);
+  const px = targetPx != null ? targetPx : 16;
+  try {
+    const z = Math.log2((156543.03 * Math.cos((midLat * Math.PI) / 180) * px) / nn);
+    return Math.min(16, Math.max(13, Math.ceil(z)));
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 依行政區範圍推估 fit maxZoom（可到 16，避免熱點黏成一團） */
+function districtFitMaxZoom(bounds) {
+  try {
+    const b = L.latLngBounds(bounds);
+    const ne = b.getNorthEast();
+    const sw = b.getSouthWest();
+    const midLat = (ne.lat + sw.lat) / 2;
+    const h = Math.abs(ne.lat - sw.lat) * 111320;
+    const w = Math.abs(ne.lng - sw.lng) * 111320 * Math.cos((midLat * Math.PI) / 180);
+    const span = Math.max(w, h, 800) * 1.05;
+    const z = Math.log2((156543.03 * Math.cos((midLat * Math.PI) / 180) * 760) / span);
+    // 偏近：永康這類密路口行政區至少再近半級
+    return Math.min(16, Math.max(13, Math.ceil(z + 0.55)));
+  } catch (_) {
+    return 14;
+  }
+}
+
+function districtFitOptions(bounds) {
+  return {
+    padding: [8, 8],
+    maxZoom: districtFitMaxZoom(bounds),
+  };
+}
+
+function _setMinZoomFromFit(map, bounds, pad, maxZoom) {
+  try {
+    const zFit = map.getBoundsZoom(bounds, false, L.point(pad, pad));
+    if (!Number.isFinite(zFit)) return;
+    const floor = Math.max(12, Math.min(Math.floor(zFit), maxZoom) - 1);
+    map.setMinZoom(floor);
+  } catch (_) {}
+}
+
+function fitMapToDistrict(map) {
+  if (!map || !map._ykDistrictBounds || map._ykFocusLock) return;
+  const opts = map._ykFitOpts || districtFitOptions(map._ykDistrictBounds);
+  map.fitBounds(map._ykDistrictBounds, opts);
+  _setMinZoomFromFit(map, map._ykDistrictBounds, opts.padding[0], opts.maxZoom);
+}
+
+/**
+ * 依實際熱點密度自動縮放（永康＋他市通用）：
+ * 優先貼點雲，再用最近鄰距離決定 maxZoom，避免黏成一團。
+ */
+function maybeTightenToPoints(map, points) {
+  if (!map || map._ykFocusLock) return;
+  const list = (points || []).filter((p) => p.lat != null && p.lon != null);
+  map._ykLastPoints = list;
+  if (map._ykPointsFitted) return;
+  if (list.length < 3) {
+    map._ykPointsFitted = true;
+    return;
+  }
+  try {
+    const pb = L.latLngBounds(list.map((p) => [Number(p.lat), Number(p.lon)]));
+    if (!pb.isValid()) {
+      map._ykPointsFitted = true;
+      return;
+    }
+    const denseZ = zoomForPointSeparation(list, 17);
+    const boxZ = districtFitMaxZoom([
+      [pb.getSouth(), pb.getWest()],
+      [pb.getNorth(), pb.getEast()],
+    ]);
+    // 密區（永康）取較近者；上限 16
+    let maxZ = Math.min(16, Math.max(boxZ, denseZ || 0, 14));
+    // 點很多時再近一級
+    if (list.length >= 140) maxZ = Math.min(16, maxZ + 1);
+    const padRatio = list.length >= 160 ? 0.1 : list.length >= 80 ? 0.14 : 0.18;
+    const padded = pb.pad(padRatio);
+    map.fitBounds(padded, { padding: [14, 14], maxZoom: maxZ });
+    _setMinZoomFromFit(map, padded, 14, maxZ);
+    map._ykFitMaxZoom = maxZ;
+  } catch (_) {}
+  map._ykPointsFitted = true;
+}
+
+function createBaseMap(elId, center, bounds, opts) {
+  const o = opts || {};
   const el = document.getElementById(elId);
   if (!el) throw new Error(`map container missing: ${elId}`);
   _forceMapBoxHeight(el);
@@ -24,6 +157,7 @@ function createBaseMap(elId, center, bounds) {
     el._leaflet_id = null;
     el.innerHTML = "";
   }
+  const fitOpts = bounds ? districtFitOptions(bounds) : { padding: [10, 10], maxZoom: 14 };
   const map = L.map(el, {
     zoomControl: true,
     // Canvas 渲染時折線／圓點點擊常失效 → 用 SVG 才能穩定開資訊
@@ -31,43 +165,72 @@ function createBaseMap(elId, center, bounds) {
     minZoom: 11,
     maxZoom: 18,
     maxBoundsViscosity: 1.0,
-  }).setView(center || [23.03, 120.25], 12);
+    fadeAnimation: false,
+    zoomAnimation: !o.light,
+    markerZoomAnimation: false,
+  }).setView(center || [23.03, 120.25], Math.min(14, fitOpts.maxZoom));
   el._leaflet_map = map;
   map._ykDistrictBounds = bounds || null;
+  map._ykFitOpts = fitOpts;
   map._ykFocusLock = false;
-  // 鎖定只能看永康行政區（不可拖出／縮太遠）
+  map._ykPointsFitted = false;
+  // 鎖定只能看目前行政區（不可拖出／縮太遠）
   if (bounds) {
     const locked = L.latLngBounds(bounds).pad(0.02);
     map.setMaxBounds(locked);
     map._ykMaxBounds = locked;
   }
   _forceMapBoxHeight(el);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution: "&copy; OpenStreetMap",
-  }).addTo(map);
-  // 高度就緒後再 fit：否則 invalidateSize 後視野會縮錯（過近／過遠）
-  let refitLeft = bounds ? 3 : 0;
-  const fitDistrict = () => {
-    if (!map._ykDistrictBounds || map._ykFocusLock) return;
-    map.fitBounds(map._ykDistrictBounds, { padding: [12, 12], maxZoom: 13 });
+  // 國土測繪中心彩色電子地圖：免金鑰；外網不穩時自動改 OSM，避免整塊灰底「沒有圖」
+  const nlsc = L.tileLayer(
+    "https://wmts.nlsc.gov.tw/wmts/EMAP5/default/GoogleMapsCompatible/{z}/{y}/{x}",
+    {
+      maxZoom: 18,
+      updateWhenIdle: true,
+      keepBuffer: 1,
+      attribution: "&copy; 內政部國土測繪中心",
+    }
+  );
+  let fellBack = false;
+  let failed = 0;
+  nlsc.on("tileload", () => { failed = 0; });
+  nlsc.on("tileerror", (ev) => {
+    if (fellBack) return;
+    // 偶爾一張圖磚失敗先重試兩次；連續 6 張都救不回來才換底圖，避免整張圖突然變樣
+    const img = ev.tile;
+    const tries = Number(img.dataset.tries || 0);
+    if (tries < 2) {
+      img.dataset.tries = String(tries + 1);
+      const url = img.src.split("?")[0];
+      setTimeout(() => { if (!fellBack && img.isConnected) img.src = `${url}?r=${tries + 1}`; }, 800 * (tries + 1));
+      return;
+    }
+    failed += 1;
+    if (failed < 6) return;
+    fellBack = true;
     try {
-      const zFit = map.getBoundsZoom(map._ykDistrictBounds, false);
-      if (Number.isFinite(zFit)) map.setMinZoom(Math.max(11, Math.floor(zFit)));
+      map.removeLayer(nlsc);
     } catch (_) {}
-  };
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(map);
+  });
+  nlsc.addTo(map);
+  // 高度就緒後再 fit（少做幾次，加快首屏）
+  let refitLeft = bounds ? (o.light ? 1 : 2) : 0;
+  const fitDistrict = () => fitMapToDistrict(map);
   const fix = () => {
     _forceMapBoxHeight(el);
-    try { map.invalidateSize(true); } catch (_) {}
+    try { map.invalidateSize(false); } catch (_) {}
     if (refitLeft > 0) {
       fitDistrict();
       refitLeft -= 1;
     }
   };
   fitDistrict();
-  setTimeout(fix, 50);
-  setTimeout(fix, 300);
-  setTimeout(fix, 900);
+  requestAnimationFrame(fix);
+  setTimeout(fix, o.light ? 120 : 220);
   return map;
 }
 
@@ -113,7 +276,12 @@ function focusMapOn(map, point, opts) {
 function resetMapToDistrict(map) {
   if (!map || !map._ykDistrictBounds) return;
   map._ykFocusLock = false;
-  map.fitBounds(map._ykDistrictBounds, { padding: [12, 12], maxZoom: 13 });
+  map._ykPointsFitted = false;
+  if (map._ykLastPoints && map._ykLastPoints.length >= 3) {
+    maybeTightenToPoints(map, map._ykLastPoints);
+  } else {
+    fitMapToDistrict(map);
+  }
 }
 
 function stopFlowAnim(map) {
@@ -182,53 +350,51 @@ function clearMapLayers(map) {
   map._ykAnim = [];
 }
 
-/** 遠距略縮、近距放大；維持可點最小尺寸 */
+/** 遠距明顯縮小；密區總覽時點不要糊成一片 */
 function pointZoomScale(zoom) {
   const z = Number(zoom) || 12;
-  if (z <= 11) return 0.55;
-  if (z <= 12) return 0.65;
-  if (z <= 13) return 0.8;
-  if (z <= 14) return 0.9;
+  if (z <= 11) return 0.32;
+  if (z <= 12) return 0.4;
+  if (z <= 13) return 0.5;
+  if (z <= 14) return 0.68;
+  if (z <= 15) return 0.82;
   return 1;
 }
 
 /**
- * 點徑規格
- * 大圖：一般／有線 8（遠距≥7）；件數 8–16＝8+min(8,件×0.4)；焦點 12；漏網 10
- * 小圖(並圖)：一般／有線 5–6；件數 5–12；焦點 10；漏網 8
+ * 點徑規格（再縮一檔，配合密度縮放）
+ * 大圖：一般 5–6；件數 5–11；焦點 11；漏網 9
  */
 const POINT_SIZE = {
   large: {
-    focus: 12,
-    missed: 10,
-    withLine: 8,
-    noLine: 7,
-    countMin: 8,
-    countMax: 16,
-    countFn: (v) => (v <= 0 ? 8 : 8 + Math.min(8, v * 0.4)),
-    zoomFloor: 7,
-  },
-  small: {
-    focus: 10,
-    missed: 8,
-    withLine: 6,
+    focus: 11,
+    missed: 9,
+    withLine: 5.5,
     noLine: 5,
     countMin: 5,
-    countMax: 12,
-    // 低≈5–6、高≈12（對齊小圖可視範圍）
-    countFn: (v) => (v <= 0 ? 5 : 5 + Math.min(7, v * 0.35)),
-    zoomFloor: 4,
+    countMax: 11,
+    countFn: (v) => (v <= 0 ? 5 : 5 + Math.min(6, v * 0.28)),
+    zoomFloor: 3.5,
   },
-  // ② 假車流：點再縮小，仍可點
-  flow: {
-    focus: 7,
-    missed: 6,
+  small: {
+    focus: 8,
+    missed: 6.5,
     withLine: 4,
     noLine: 3.5,
     countMin: 3.5,
-    countMax: 7,
-    countFn: (v) => (v <= 0 ? 3.5 : 3.5 + Math.min(3.5, v * 0.22)),
-    zoomFloor: 3,
+    countMax: 8,
+    countFn: (v) => (v <= 0 ? 3.5 : 3.5 + Math.min(4.5, v * 0.25)),
+    zoomFloor: 2.5,
+  },
+  flow: {
+    focus: 6.5,
+    missed: 5.5,
+    withLine: 3.5,
+    noLine: 3,
+    countMin: 3,
+    countMax: 6,
+    countFn: (v) => (v <= 0 ? 3 : 3 + Math.min(3, v * 0.2)),
+    zoomFloor: 2,
   },
 };
 
@@ -340,7 +506,7 @@ function simpleMapPopup(p, opts) {
     if (n != null && n !== "") countLine = `<br>114 真實：${n} 件`;
   } else {
     if (eb != null || r != null) {
-      riskLine += `<br>地圖排序：${eb != null ? `legacy EB ${eb}` : ""}${eb != null && r != null ? "｜" : ""}${r != null ? `r ${r}` : ""}`;
+      riskLine += `<br>地圖排序：${eb != null ? `EB ${eb}` : ""}${eb != null && r != null && r !== eb ? `｜r ${r}` : ""}`;
     }
     if (ebH != null || rH != null) {
       riskLine += `<br>預算用年化：${ebH != null ? `EB ${ebH}` : ""}${ebH != null && rH != null ? "｜" : ""}${rH != null ? `r_hsm ${rH}` : ""}`;
@@ -350,14 +516,14 @@ function simpleMapPopup(p, opts) {
     }
   }
   const note = role === "pred"
-    ? `<br><span style="color:#889;font-size:0.85em">色階／排序＝legacy；預算Δ＝HSM 年化</span>`
+    ? `<br><span style="color:#889;font-size:0.85em">色階／排序＝模型風險 r（越高越優先）</span>`
     : "";
   return (
     `<div class="yk-map-pop">` +
     `<b>${miss}${name}</b><br>` +
     `<span style="color:#667">${kind}</span>` +
     badgeLine +
-    `<br>訓練期 112／113：${y112}／${y113} 件` +
+    `<br>訓練期 ${window.TRAIN_LABEL || "112–113"}：${p.train_counts || `${y112}／${y113}`} 件` +
     countLine +
     riskLine +
     note +
@@ -392,10 +558,38 @@ function openFocusPopup(map, segmentId) {
     (l) => l && l._ykSid === segmentId && typeof l.openPopup === "function"
   );
   if (!hit) return;
+  // 已開著同一點就不重開，避免資訊欄／popup 閃一下
+  try {
+    if (map._popup && map._popup._source === hit && map._popup.isOpen && map._popup.isOpen()) {
+      try { hit.bringToFront(); } catch (_) {}
+      return;
+    }
+  } catch (_) {}
   setTimeout(() => {
     try { hit.bringToFront(); } catch (_) {}
     try { hit.openPopup(); } catch (_) {}
-  }, 180);
+  }, 40);
+}
+
+/** 只更新焦點外框，不整圖重繪（避免點擊閃退） */
+function setMapFocusHighlight(map, focusId) {
+  if (!map || !map._ykLayers) return;
+  map._ykFocusId = focusId || null;
+  (map._ykLayers || []).forEach((layer) => {
+    if (!layer || !layer._ykSid || typeof layer.setStyle !== "function") return;
+    if (!(layer instanceof L.CircleMarker)) return;
+    const focused = !!(focusId && layer._ykSid === focusId);
+    const base = layer._ykBaseStyle || {};
+    try {
+      layer.setStyle({
+        color: focused ? "#111" : (base.color != null ? base.color : layer.options.fillColor),
+        weight: focused ? 3 : (base.weight != null ? base.weight : 2),
+        fillColor: base.fillColor != null ? base.fillColor : layer.options.fillColor,
+        fillOpacity: base.fillOpacity != null ? base.fillOpacity : 0.92,
+      });
+      if (focused) layer.bringToFront();
+    } catch (_) {}
+  });
 }
 
 function clearBudgetHighlights(map) {
@@ -495,7 +689,7 @@ function renderHeatPoints(map, points, layer, onClick, focusId, opts) {
       kind: "line",
       layer: line,
       baseWeight: weight,
-      minWeight: isSmall ? 1.2 : 3,
+      minWeight: isSmall ? 1 : 2,
     });
     if (focused) {
       const ring = L.polyline(coords, {
@@ -518,16 +712,24 @@ function renderHeatPoints(map, points, layer, onClick, focusId, opts) {
     const popRole2 = String(layer || "").startsWith("114") ? "real" : "pred";
     const popup = simpleMapPopup(p, { role: popRole2, layer, inBudget });
     const rad = ykPointRadius(p, { focused, sizeMode });
+    const baseColor = inBudget ? "#047857" : col;
+    const baseWeight = p.is_missed || inBudget ? 3 : 2;
     const pt = L.circleMarker([p.lat, p.lon], {
       radius: rad,
-      color: focused ? "#111" : inBudget ? "#047857" : col,
+      color: focused ? "#111" : baseColor,
       fillColor: col,
       fillOpacity: 0.92,
-      weight: focused || p.is_missed || inBudget ? 3 : 2,
+      weight: focused ? 3 : baseWeight,
       opacity: 1,
       interactive: true,
       bubblingMouseEvents: false,
     }).addTo(map);
+    pt._ykBaseStyle = {
+      color: baseColor,
+      fillColor: col,
+      weight: baseWeight,
+      fillOpacity: 0.92,
+    };
     _bindFeatureClick(pt, p, popup, tip, onClick);
     map._ykLayers.push(pt);
     markerLayers.push(pt);
@@ -547,6 +749,7 @@ function renderHeatPoints(map, points, layer, onClick, focusId, opts) {
     try { m.bringToFront(); } catch (_) {}
   });
   if (budgetIds && budgetIds.size) renderBudgetHighlights(map, budgetIds, list);
+  maybeTightenToPoints(map, list);
   bindZoomScaling(map);
   bindNearestClick(map, list, onClick);
 }
@@ -561,7 +764,7 @@ function renderUserOverlays(map, accidents, construction, opts) {
   if (showA) {
     (accidents || []).forEach((p) => {
       if (p.lat == null || p.lon == null) return;
-      const tip = `匯入事故｜${p.date || ""} ${p.type || ""} ${p.note || ""}`.trim();
+      const tip = escHtml(`匯入事故｜${p.date || ""} ${p.type || ""} ${p.note || ""}`.trim());
       const m = L.circleMarker([p.lat, p.lon], {
         radius: 7,
         color: "#9a3412",
@@ -577,7 +780,7 @@ function renderUserOverlays(map, accidents, construction, opts) {
   if (showC) {
     (construction || []).forEach((p) => {
       if (p.lat == null || p.lon == null) return;
-      const tip = `匯入施工｜${p.road || ""} ${p.treatment || ""}`.trim();
+      const tip = escHtml(`匯入施工｜${p.road || ""} ${p.treatment || ""}`.trim());
       const m = L.circleMarker([p.lat, p.lon], {
         radius: 8,
         color: "#1e3a8a",
@@ -586,7 +789,7 @@ function renderUserOverlays(map, accidents, construction, opts) {
         weight: 2,
       }).addTo(map);
       m.bindTooltip(tip);
-      m.bindPopup(`<b>匯入施工</b><br>${tip}<br>成本：${p.cost || "—"}`);
+      m.bindPopup(`<b>匯入施工</b><br>${tip}<br>成本：${escHtml(p.cost || "—")}`);
       map._ykLayers.push(m);
     });
   }
@@ -748,6 +951,7 @@ function renderFlowPoints(map, payload, onClick, opts) {
       weight: p.selected ? (isSmall ? 2 : 3) : isSmall ? 1.5 : 2,
     });
   });
+  maybeTightenToPoints(map, points);
   bindZoomScaling(map);
   startFlowAnim(map);
   // flow 圖不重開 popup（詳情在 roadCard）；keepSid 僅供呼叫端保留焦點
@@ -792,9 +996,9 @@ function legendHtml(layer, opts) {
   if (key === "model") {
     const cls = isSmall ? "legend legend-sm" : "legend";
     const title = isRhsm ? "年化風險 r_hsm" : "模型預期風險";
-    const metric = isRhsm ? "色階＝r_hsm（HSM 年化）" : "色階＝legacy r；預算Δ＝HSM 年化";
+    const metric = isRhsm ? "色階＝r_hsm（HSM 年化）" : "色階＝模型風險 r";
     if (isSmall) {
-      return `<div class="${cls}"><b>圖例｜112–113 預測｜小圖</b><br>
+      return `<div class="${cls}"><b>圖例｜${window.TRAIN_LABEL || "112–113"} 預測｜小圖</b><br>
         <span class="swatch" style="background:#d62728"></span>漏網<br>
         <span class="swatch" style="background:#ff7f0e"></span>模型有・熱點無<br>
         <span class="swatch" style="background:#10b981"></span>預算包<br>

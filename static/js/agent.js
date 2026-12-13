@@ -18,14 +18,45 @@
     try {
       const data = await api(`/api/cities/${cityId}/districts`);
       const ds = data.districts || [];
-      sel.innerHTML = `<option value="">全市（較慢）</option>` + ds.map((d) => `<option value="${d}">${d}</option>`).join("");
-      if (selectedDistrict && ds.includes(selectedDistrict)) sel.value = selectedDistrict;
+      sel.innerHTML =
+        `<option value="">全市（較慢）</option>` +
+        ds
+          .map((d) => {
+            const label = cityId === "tainan" && d === "永康區" ? "永康區（預設）" : d;
+            return `<option value="${d}">${label}</option>`;
+          })
+          .join("");
+      let pick = String(selectedDistrict || "").replace("（預設）", "").replace("（示範範圍）", "").trim();
+      // 臺南未指定行政區時預設永康
+      if (!pick && cityId === "tainan" && ds.includes("永康區")) pick = "永康區";
+      if (pick && ds.includes(pick)) sel.value = pick;
       wrap.style.display = "block";
       return ds;
     } catch (e) {
       wrap.style.display = "none";
       return [];
     }
+  }
+
+  async function applyCityDistrict(cityId, district, { reload = true, allowUnready = true } = {}) {
+    const res = await fetch("/api/cities/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        city_id: cityId,
+        district: district || null,
+        allow_unready: !!allowUnready,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || "切換縣市失敗");
+    // 改縣市會清空專案：同步 UI
+    const projSel = document.getElementById("projectSelect");
+    if (projSel) projSel.value = "none";
+    const hint = document.getElementById("projectHint");
+    if (hint) hint.textContent = "空白＝不使用專案｜資料跟上方縣市／行政區";
+    if (reload) location.reload();
+    return body;
   }
 
   function el(html) {
@@ -181,7 +212,7 @@
       return;
     }
     box.innerHTML = facts
-      .map((f) => `<div class="agent-fact"><span class="k">${f.label}</span><span class="v">${f.value}</span></div>`)
+      .map((f) => `<div class="agent-fact"><span class="k">${esc(f.label)}</span><span class="v">${esc(f.value)}</span></div>`)
       .join("");
   }
 
@@ -347,8 +378,9 @@
     if (a.type === "set_city" && a.city_id) {
       const citySel = document.getElementById("citySelect");
       if (citySel) {
+        // 不觸發 change：該事件會立刻整頁重載，後續的匯入／計算動作就會遺失
         citySel.value = a.city_id;
-        citySel.dispatchEvent(new Event("change"));
+        await loadDistricts(a.city_id, a.district || "");
       }
       const res = await fetch("/api/cities/active", {
         method: "POST",
@@ -359,19 +391,27 @@
           district: a.district || null,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        await appendMsg("bot", `切換縣市失敗：${err.detail || res.statusText}`);
+        return true;
+      }
       if (a.district) await applySetDistrict(a.district);
       // 若後面還有匯入／計算／對焦，先不整頁重載
       const rest = (allActions || []).slice(index + 1);
-      const soft = a.reload === false || rest.some((x) =>
-        ["open_import", "start_city_run", "set_district", "spotlight", "focus_segment"].includes(x.type)
-      );
+      const soft =
+        a.reload !== true &&
+        (a.reload === false ||
+          rest.some((x) =>
+            ["open_import", "start_city_run", "set_district", "spotlight", "focus_segment"].includes(x.type)
+          ));
       if (!soft) {
-        if (res.ok) {
-          savePendingActions(allActions, index + 1);
-          location.reload();
-          return true;
-        }
+        savePendingActions(allActions, index + 1);
+        location.reload();
+        return true;
       }
+      // 不重載時，專案選單要跟上伺服器目前的作用中專案，避免匯入到別的專案
+      await refreshProjects().catch(console.error);
       return false;
     }
 
@@ -390,14 +430,32 @@
     }
 
     if (a.type === "open_algo") {
-      const details = document.querySelector(".sidebar details");
+      const algoRoot = document.querySelector(".side-algo") || document.querySelector(".sidebar");
+      const details =
+        [...(algoRoot?.querySelectorAll("details") || [])].find((d) =>
+          /主算法|算法/.test(d.querySelector("summary")?.textContent || "")
+        ) || algoRoot?.querySelector("details");
       if (details) details.open = true;
       const mark = a.mark || "eb";
-      const target = document.querySelector(`[data-agent="${mark}"]`) || details;
+      const target =
+        document.querySelector(`[data-agent="${mark}"]`) ||
+        details ||
+        document.querySelector(".side-algo");
       if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "nearest" });
         target.classList.add("agent-pulse");
         setTimeout(() => target.classList.remove("agent-pulse"), a.ms || 4200);
+      }
+      return false;
+    }
+
+    if (a.type === "open_honesty") {
+      const card = document.getElementById("honestyCard");
+      if (card) {
+        if (card.tagName === "DETAILS") card.open = true;
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        card.classList.add("agent-pulse");
+        setTimeout(() => card.classList.remove("agent-pulse"), a.ms || 4200);
       }
       return false;
     }
@@ -542,6 +600,107 @@
     return /解釋此地|建議改善|加入建設|納入建設|一鍵建設/.test(msg || "");
   }
 
+  async function runLocalQuick(q) {
+    const msg = String(q || "").trim();
+    if (!msg) return false;
+    if (msg.includes("定位漏網") || msg === "漏網西勢路") {
+      appendMsg("user", msg);
+      const ok = typeof window.focusMissedCase === "function" ? await window.focusMissedCase() : false;
+      appendMsg(
+        "bot",
+        ok
+          ? "已定位漏網主案例，並同步前後對照圖（左熱點／右模型）。"
+          : "目前沒有漏網主案例資料。"
+      );
+      return true;
+    }
+    if (msg.includes("示範預算") || msg.includes("預算5000")) {
+      appendMsg("user", msg);
+      if (typeof window.runDemoBudget5000 === "function") await window.runDemoBudget5000();
+      appendMsg("bot", "已切到示範預算 5,000 萬，清單與地圖綠框已更新。可按「列印勘查清單」帶走。");
+      return true;
+    }
+    if (msg.includes("誠實限制") || msg.includes("誠實卡") || msg.includes("決策原型限制")) {
+      appendMsg("user", msg);
+      const card = document.getElementById("honestyCard");
+      if (card) {
+        if (card.tagName === "DETAILS") card.open = true;
+        card.classList.add("agent-pulse");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        setTimeout(() => card.classList.remove("agent-pulse"), 2800);
+      }
+      appendMsg(
+        "bot",
+        "已開啟「算法與做法 → 決策原型限制」：無全市 AADT→不是每輛車的風險；CMF 未臺南校正；件數＜5 不解讀；影像非主模型。"
+      );
+      return true;
+    }
+    if (msg.includes("第二示範") || msg.includes("臺北中山") || msg.includes("台北中山")) {
+      appendMsg("user", msg);
+      appendMsg("bot", "切換第二示範區：臺北中山（預載專案），頁面即將重載…");
+      try {
+        const data = await api("/api/projects");
+        const hit = (data.projects || []).find(
+          (p) =>
+            p.city_id === "taipei" &&
+            p.district === "中山區" &&
+            (p.pack_ready || p.status === "ready")
+        );
+        if (hit) {
+          await fetch("/api/projects/active", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project_id: hit.id }),
+          });
+        } else {
+          await fetch("/api/cities/active", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ city_id: "taipei", district: "中山區", allow_unready: false }),
+          });
+        }
+        setTimeout(() => location.reload(), 600);
+      } catch (e) {
+        appendMsg("bot", "切換失敗，請改按側欄「示範② 臺北中山」。");
+      }
+      return true;
+    }
+    if (msg.includes("規則到通報") || msg.includes("規則→通報")) {
+      appendMsg("user", msg);
+      const box = document.getElementById("ruleStoryPanel");
+      if (box) {
+        box.classList.add("agent-pulse");
+        box.scrollIntoView({ behavior: "smooth", block: "start" });
+        setTimeout(() => box.classList.remove("agent-pulse"), 2800);
+      }
+      if (typeof window.refreshAlertCopyStory === "function") window.refreshAlertCopyStory();
+      appendMsg("bot", "已展開「一條規則→通報文案」故事卡（③延伸，非主模型）。");
+      return true;
+    }
+    if (
+      msg === "公式" ||
+      msg === "公式解釋" ||
+      msg.includes("解釋公式") ||
+      msg.includes("公式一覽") ||
+      msg.includes("算法說明")
+    ) {
+      // 走 API，讓後端回完整口述稿並開側欄；此處只擋「公式」誤進 LLM 慢路徑的體感
+      return false;
+    }
+    if (msg.includes("開始導覽") || msg === "導覽" || msg.includes("完整導覽")) {
+      appendMsg("user", msg);
+      appendMsg(
+        "bot",
+        msg.includes("完整")
+          ? "開始完整導覽：①重點（公式／誠實／漏網）→②呈現（Capture／車流）→③Demo。"
+          : "開始本頁導覽；若要跨三頁請按「完整導覽」。"
+      );
+      startSiteTour({ force: true });
+      return true;
+    }
+    return false;
+  }
+
   async function send(text) {
     const msg = (text || "").trim();
     if (!msg) return;
@@ -614,6 +773,7 @@
 
   async function initCitySelect() {
     const sel = document.getElementById("citySelect");
+    const distSel = document.getElementById("districtSelect");
     const hint = document.getElementById("cityHint");
     if (!sel) return;
     try {
@@ -627,32 +787,55 @@
         )
         .join("");
       const active = data.active || {};
-      await loadDistricts(active.id, (window.__meta && window.__meta.district) || "");
+      const dist0 = active.district || "";
+      await loadDistricts(active.id, dist0);
       if (hint) {
-        hint.textContent = `同時限一市｜範圍：${active.focus_label || "—"}｜未就緒可按下方「開始計算」`;
+        const scope =
+          active.id === "tainan" && (!dist0 || dist0 === "永康區")
+            ? "永康區（預設）"
+            : active.focus_label || dist0 || "—";
+        hint.textContent = `同時限一市｜範圍：${scope}｜與專案分開；選專案才會改這裡`;
+        // 所選區還沒算過時，明講目前看到的是哪一區的資料
+        api("/api/meta")
+          .then((m) => {
+            if (m.pending_note) hint.textContent = `${m.pending_note}｜要看這一區請按「開始計算」`;
+          })
+          .catch(() => {});
       }
       sel.addEventListener("change", async () => {
         const id = sel.value;
         const city = (data.cities || []).find((c) => c.id === id);
-        await loadDistricts(id, "");
+        await loadDistricts(id, id === "tainan" ? "永康區" : "");
+        const district = document.getElementById("districtSelect")?.value || "";
         if (city && !city.ready) {
           if (hint) {
-            hint.textContent = `${city.label}：請選行政區後按「開始計算」（資料來自政府全省 raw，約需數分鐘）`;
+            hint.textContent = `${city.label}：請選行政區後按「開始計算」（會清空專案選單）`;
+          }
+          try {
+            await applyCityDistrict(id, district, { reload: false, allowUnready: true });
+          } catch (err) {
+            alert(err.message || err);
           }
           return;
         }
-        const res = await fetch("/api/cities/active", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ city_id: id }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          alert(body.detail || "切換失敗");
-          return;
+        try {
+          await applyCityDistrict(id, district, { reload: true, allowUnready: true });
+        } catch (err) {
+          alert(err.message || err);
         }
-        location.reload();
       });
+      if (distSel && !distSel._ykBound) {
+        distSel._ykBound = true;
+        distSel.addEventListener("change", async () => {
+          const id = sel.value;
+          const district = distSel.value || "";
+          try {
+            await applyCityDistrict(id, district, { reload: true, allowUnready: true });
+          } catch (err) {
+            alert(err.message || err);
+          }
+        });
+      }
     } catch (e) {
       console.error(e);
       if (hint) hint.textContent = "縣市列表載入失敗";
@@ -673,20 +856,30 @@
     const data = await api("/api/projects");
     const active = data.active_project_id;
     sel.innerHTML =
-      `<option value="none">（不使用專案｜內建永康包）</option>` +
+      `<option value="none"${active ? "" : " selected"}>（空白）</option>` +
       (data.projects || [])
         .map(
           (p) =>
-            `<option value="${p.id}" ${p.id === active ? "selected" : ""}>${p.name}${
+            `<option value="${p.id}" ${p.id === active ? "selected" : ""}>${esc(p.name)}${
               p.pack_ready || p.status === "ready" ? " ✓" : ` [${p.status}]`
-            }</option>`
+            }${p.city_id || p.district ? `｜${esc([p.city_label || p.city_id, p.district].filter(Boolean).join("／"))}` : ""}</option>`
         )
         .join("");
+    if (!active) sel.value = "none";
     if (hint) {
       const cur = (data.projects || []).find((p) => p.id === active);
       hint.textContent = cur
-        ? `作用中：${cur.name}${cur.district ? "／" + cur.district : ""}｜${cur.note || cur.status}`
-        : "專案存在 user_projects／不改原永康檔";
+        ? `作用中：${cur.name}${cur.district ? "／" + cur.district : ""}｜已同步上方縣市／行政區`
+        : "空白＝不使用專案｜預設跟上方「臺南市／永康區（預設）」";
+    }
+    // 若有作用中專案：上方縣市／行政區對齊專案（載入時校正）
+    if (active) {
+      const cur = (data.projects || []).find((p) => p.id === active);
+      if (cur && cur.city_id) {
+        const citySel = document.getElementById("citySelect");
+        if (citySel && citySel.value !== cur.city_id) citySel.value = cur.city_id;
+        await loadDistricts(cur.city_id, cur.district || "");
+      }
     }
     await refreshRowSummary();
   }
@@ -1280,7 +1473,12 @@
     document.getElementById("agentConfirmOk")?.addEventListener("click", () => hideConfirmBar(true));
     document.getElementById("agentConfirmCancel")?.addEventListener("click", () => hideConfirmBar(false));
     panel.querySelectorAll("[data-q]").forEach((b) => {
-      b.addEventListener("click", () => send(b.getAttribute("data-q")));
+      b.addEventListener("click", () => {
+        const q = b.getAttribute("data-q") || "";
+        runLocalQuick(q).then((handled) => {
+          if (!handled) send(q);
+        });
+      });
     });
     const place = document.getElementById("place");
     if (place) {
@@ -1321,7 +1519,7 @@
     return normTourPage(PAGE);
   }
 
-  /** 完整導覽＝依序帶過 ①重點 → ②呈現 → ③Demo 三頁 */
+  /** 完整導覽＝依序帶過 ①重點 → ②呈現 → ③Demo 三頁（旁白可直接口述） */
   function buildFullSiteTourSteps() {
     const pick = (...sels) => sels.find((s) => document.querySelector(s)) || sels[0];
     const on = (page) => currentTourPage() === normTourPage(page);
@@ -1334,7 +1532,8 @@
       page: "/",
       sel: ".page-nav",
       title: "完整導覽：先看版面①",
-      body: "01＝版面①（主作品重點）、02＝版面②（回測／車流呈現）、03＝版面③（影像 Demo）。接下來先帶你走①。",
+      body: "三段：①主作品重點 → ②回測／車流呈現 → ③影像 Demo。評審主軸在①；接下來先講問題定義。",
+      say: "我們從版面①開始：這是主作品。",
     });
     steps.push({
       phase: "01",
@@ -1342,7 +1541,27 @@
       page: "/",
       sel: on("/") ? pick("#brandSub", ".st-title", ".page-nav") : ".page-nav",
       title: "①在解什麼問題",
-      body: "用 112–113 估風險、排「有限預算先修哪裡」。114 只回測不進訓練。評審主軸在這一頁。",
+      body: "口述：用訓練年事故估風險，排「有限預算先修哪」；114 只回測、不進訓練，避免考試先看答案。",
+    });
+    steps.push({
+      phase: "01",
+      phaseLabel: "①重點",
+      page: "/",
+      sel: on("/") ? pick(".side-algo", "#honestyCard", ".sidebar") : ".page-nav",
+      title: "①公式：跨區基準＋EB",
+      body: "口述：先用其他行政區學出這種路口平常大概幾件（μ），再用 EB 融合本地點自己的歷年件數。試做會打開公式區。",
+      action: "open_algo_eb",
+      auto: true,
+    });
+    steps.push({
+      phase: "01",
+      phaseLabel: "①重點",
+      page: "/",
+      sel: on("/") ? pick("#honestyCard", ".side-algo") : ".page-nav",
+      title: "①誠實：決策原型限制",
+      body: "口述：無全市 AADT→不是每輛車的風險；CMF 未臺南校正；件數＜5 不解讀；影像非主模型。",
+      action: "open_honesty",
+      auto: true,
     });
     steps.push({
       phase: "01",
@@ -1350,15 +1569,17 @@
       page: "/",
       sel: on("/") ? pick("#sideControls", "#layer", "#budget", ".sidebar") : ".page-nav",
       title: "①側欄：圖層／預算／篩選",
-      body: "切風險圖層、拖預算、勾篩選（會顯示剩 N 點）。縣市／專案匯入也在左側。",
+      body: "切風險圖層、拖預算、勾篩選（剩 N 點會顯示）。縣市／專案匯入也在左側；可示範切「臺北中山」證明可換區。",
     });
     steps.push({
       phase: "01",
       phaseLabel: "①重點",
       page: "/",
       sel: on("/") ? pick("#map", "#mapCaptureChip", "#mapTitle") : ".page-nav",
-      title: "①主地圖",
-      body: "點路口／路段看風險；下方出現原因與改善。Capture 晶片提醒回測表現。",
+      title: "①主地圖＋Capture 晶片",
+      body: "點路口／路段看風險；Capture 晶片是回測摘要（前 k% 涵蓋答案年事故，不是準確率）。",
+      action: "nudge_budget",
+      auto: false,
     });
     steps.push({
       phase: "01",
@@ -1366,7 +1587,9 @@
       page: "/",
       sel: on("/") ? pick(".detail-grid", "#detailCause", "#detailImprove") : ".page-nav",
       title: "①原因 × 改善",
-      body: "左：事故型態原因；右：建議工法。樣本不足會誠實標先勘查。",
+      body: "左事故型態原因、右建議工法。樣本不足會標「先勘查」。選好地點後可按「試做」叫助手解釋此地。",
+      action: "ask_explain",
+      auto: false,
     });
     steps.push({
       phase: "01",
@@ -1374,7 +1597,9 @@
       page: "/",
       sel: on("/") ? pick("#budgetTable", "#budgetMeta", "#btnCsv") : ".page-nav",
       title: "①預算改善清單",
-      body: "依效益／成本貪婪打包；可匯出 CSV。示範 5,000 萬可一鍵高亮。",
+      body: "依效益／成本貪婪打包（Δ≈EB_annual·p·(1−CMF)）；可匯出 CSV。示範 5,000 萬一鍵高亮。",
+      action: "nudge_budget",
+      auto: true,
     });
     steps.push({
       phase: "01",
@@ -1382,7 +1607,7 @@
       page: "/",
       sel: on("/") ? pick("#btnMissed", "#missedBox", "#map") : ".page-nav",
       title: "①試做：漏網",
-      body: "試做定位漏網（西勢路故事）：不是只看去年熱點。",
+      body: "試做定位漏網：去年不熱、模型卻排前面——證明不是只看去年熱點。",
       action: "click_missed",
       auto: true,
     });
@@ -1392,7 +1617,7 @@
       page: "/",
       sel: ".page-nav",
       title: "①結束 → 前往②",
-      body: "按「下一步」會打開版面②：Capture 回測與施工前後車流（呈現段）。",
+      body: "下一步打開②：用 Capture 數字與假車流，證明①排序有用（呈現段）。",
       action: "goto_traffic",
       auto: false,
     });
@@ -1404,15 +1629,18 @@
       page: "/traffic",
       sel: ".page-nav",
       title: "進入版面②：呈現／回測",
-      body: "這一頁證明排序有用：Capture 涵蓋答案年，並用假車流呈現建設前後差異。",
+      body: "這一頁講證據：Capture 涵蓋答案年，並用假車流呈現建設前後差異（示意）。",
+      say: "進入②：用數字與車流呈現，證明排序有用。",
     });
     steps.push({
       phase: "02",
       phaseLabel: "②呈現",
       page: "/traffic",
-      sel: on("/traffic") ? pick("#capMetrics", "#sideControls", "#tier") : ".page-nav",
-      title: "②預算與 Capture 數字",
-      body: "側欄預算載入預設建設；Capture 數字是 112–113→114 回測摘要。",
+      sel: on("/traffic") ? pick("#capMetrics", "#mapCaptureChip", "#tier") : ".page-nav",
+      title: "②Capture 數字（可口述）",
+      body: "看側欄 Capture@10%：模型 vs 熱點 vs 隨機。模型高於熱點＝比「只跟去年熱點」更會抓答案年事故。",
+      action: "pulse_cap",
+      auto: true,
     });
     steps.push({
       phase: "02",
@@ -1421,14 +1649,16 @@
       sel: on("/traffic") ? pick("#buildPlaces", "#flowMetrics", "#selectedTags") : ".page-nav",
       title: "②建設清單",
       body: "多選建設地點；指標顯示施工前後差異。點地圖也可加入。",
+      action: "reload_budget",
+      auto: false,
     });
     steps.push({
       phase: "02",
       phaseLabel: "②呈現",
       page: "/traffic",
       sel: on("/traffic") ? pick("#flowViewRadios", "#flowMaps", "#mapBefore") : ".page-nav",
-      title: "②假車流前後",
-      body: "試做切到施工前，再對照施工後（示意，非真實路況感測）。",
+      title: "②假車流：施工前",
+      body: "試做切施工前。提醒：假車流是示意，不是真實路況感測。",
       action: "flow_before",
       auto: true,
     });
@@ -1438,7 +1668,7 @@
       page: "/traffic",
       sel: on("/traffic") ? pick("#flowViewRadios", "#mapAfter", "#flowMaps") : ".page-nav",
       title: "②試做：施工後",
-      body: "試做切施工後：口述同預算下塞車／EB 示意改善。",
+      body: "試做切施工後：同預算下塞車／風險示意改善，對評審講「建設前後差在哪」。",
       action: "flow_after",
       auto: true,
     });
@@ -1447,7 +1677,7 @@
       phaseLabel: "②呈現",
       page: "/traffic",
       sel: on("/traffic") ? pick("#mapPred", "#map114", "#compareCard") : ".page-nav",
-      title: "②預測 vs 114 真實",
+      title: "②預測 vs 答案年",
       body: "左預測、右答案年。點任一側同步標示，方便講對上／漏網。",
     });
     steps.push({
@@ -1455,8 +1685,8 @@
       phaseLabel: "②呈現",
       page: "/traffic",
       sel: on("/traffic") ? pick("#residUnderTable", "#capChart", "#residChart") : ".page-nav",
-      title: "②Capture／低估表",
-      body: "試做點最大低估第一列，地圖標示路名路段。",
+      title: "②低估表／Capture 圖",
+      body: "試做點最大低估第一列，地圖標出路名；圖表離線時仍可講側欄數字。",
       action: "click_under_row",
       auto: true,
     });
@@ -1466,7 +1696,7 @@
       page: "/traffic",
       sel: ".page-nav",
       title: "②結束 → 前往③",
-      body: "按「下一步」打開版面③：影像風險 Demo（延伸，非主排序）。",
+      body: "下一步打開③：影像風險 Demo（延伸，決策仍回①預算清單）。",
       action: "goto_vision",
       auto: false,
     });
@@ -1478,7 +1708,18 @@
       page: "/vision",
       sel: ".page-nav",
       title: "進入版面③：影像 Demo",
-      body: "延伸展示：畫面代理風險／模擬通報。決策仍以①預算清單為主。",
+      body: "延伸展示：畫面代理風險／模擬通報。不是①的 EB，決策仍以①為主。",
+      say: "進入③延伸 Demo：規則到通報，不是主模型。",
+    });
+    steps.push({
+      phase: "03",
+      phaseLabel: "③Demo",
+      page: "/vision",
+      sel: on("/vision") ? pick("#ruleStoryPanel", "#alertCopyBox") : ".page-nav",
+      title: "③一條規則→通報",
+      body: "口述：人車衝突每次 +3，分數≥9→高；播到事故或按產生文案，只寫 log、非真 110。",
+      action: "pulse_rule_story",
+      auto: true,
     });
     steps.push({
       phase: "03",
@@ -1486,7 +1727,7 @@
       page: "/vision",
       sel: on("/vision") ? pick("#sharedRisk", "#riskBadge", "#riskMetrics") : ".page-nav",
       title: "③風險徽章",
-      body: "試做高亮風險區。說明這是示意規則，不是①的 EB。",
+      body: "高亮代理風險區。強調：這是示意規則，不是①的 NB＋EB。",
       action: "pulse_risk",
       auto: true,
     });
@@ -1494,17 +1735,19 @@
       phase: "03",
       phaseLabel: "③Demo",
       page: "/vision",
-      sel: on("/vision") ? pick("#modeYt", "#ytPair", "#ytBox") : ".page-nav",
-      title: "③示範影片",
-      body: "播放＋YOLO 標註；事故時刻可模擬通報（只寫 log，非真 110）。",
+      sel: on("/vision") ? pick("#linkedBox", "#rulesBox") : ".page-nav",
+      title: "③對讀①路段卡",
+      body: "對讀＝目前分析範圍的①路段；示範片路口可能不同，評審問時要講清楚。",
+      action: "pulse_linked",
+      auto: true,
     });
     steps.push({
       phase: "03",
       phaseLabel: "③Demo",
       page: "/vision",
-      sel: on("/vision") ? pick("#modeLocal", "#clipCards", "#uploadFile") : ".page-nav",
-      title: "③裁切／上傳",
-      body: "本地片段或上傳圖／短片皆可示意；評審可略過。",
+      sel: on("/vision") ? pick("#modeLocal", "#clipCards", "#modeYt") : ".page-nav",
+      title: "③本地／YouTube",
+      body: "外網不穩優先「本地模擬」；YouTube 僅示意。評審可略過上傳。",
     });
     steps.push({
       phase: "03",
@@ -1512,7 +1755,7 @@
       page: "/vision",
       sel: ".page-nav",
       title: "三頁導覽完成",
-      body: "已帶過①重點→②呈現→③Demo。可回①講預算清單，或再按「完整導覽」。",
+      body: "已帶過①公式／誠實／漏網 →②Capture／車流 →③規則通報。可回①講預算，或再按完整導覽。",
       action: "pulse_nav",
       auto: true,
     });
@@ -1550,13 +1793,49 @@
     try {
       hideConfirmBar(false);
     } catch (_) {}
-    location.href = href;
+    location.href = resolveHref(href);
+  }
+
+  function waitForTourTarget(checkFn, { timeoutMs = 8000, intervalMs = 200 } = {}) {
+    return new Promise((resolve) => {
+      const t0 = Date.now();
+      const tick = () => {
+        try {
+          if (checkFn()) {
+            resolve(true);
+            return;
+          }
+        } catch (_) {}
+        if (Date.now() - t0 >= timeoutMs) {
+          resolve(false);
+          return;
+        }
+        setTimeout(tick, intervalMs);
+      };
+      tick();
+    });
+  }
+
+  async function waitPage2TourReady() {
+    if (!PAGE.startsWith("/traffic")) return true;
+    if (window.__p2Ready) return true;
+    const ok = await waitForTourTarget(
+      () =>
+        window.__p2Ready ||
+        !!document.querySelector("#mapBefore .leaflet-container, #flowMaps .leaflet-container") ||
+        !!document.querySelector("#residUnderTable tbody tr"),
+      { timeoutMs: 10000, intervalMs: 250 }
+    );
+    return ok;
   }
 
   async function runTourAction(step) {
     if (!step || !step.action) return;
     const a = step.action;
     try {
+      if (a === "flow_before" || a === "flow_after" || a === "flow_duo" || a === "click_under_row" || a === "reload_budget" || a === "pulse_cap") {
+        await waitPage2TourReady();
+      }
       if (a === "click_missed") {
         document.getElementById("btnMissed")?.click();
       } else if (a === "select_first_place") {
@@ -1582,7 +1861,6 @@
         pulseSelector("#budgetTable,#budget", 2600);
       } else if (a === "ask_explain") {
         if (selectedSegmentId()) {
-          // 導覽進行中不阻塞／不蓋住導覽卡：短回覆＋facts，並確保「下一步」仍可見
           await send("解釋此地");
           ensureTourButtonsVisible();
           setTimeout(() => ensureTourButtonsVisible(), 500);
@@ -1590,6 +1868,12 @@
           await appendMsg("bot", "請先點地圖選地點，再按「試做這步」或主列「解釋此地」。");
           ensureTourButtonsVisible();
         }
+      } else if (a === "open_algo_eb" || a === "open_algo") {
+        await applyOneAction({ type: "open_algo", mark: "eb", ms: 4200 }, [], 0);
+        pulseSelector('.side-algo,[data-agent="eb"]', 2800);
+      } else if (a === "open_honesty") {
+        await applyOneAction({ type: "open_honesty", ms: 4200 }, [], 0);
+        pulseSelector("#honestyCard", 2800);
       } else if (a === "reload_budget") {
         document.getElementById("btnReload")?.click();
         pulseSelector("#buildPlaces,#sideSelectedTags,#tier", 2600);
@@ -1616,6 +1900,11 @@
         pulseSelector("#sharedRisk,#riskBadge,#riskMetrics", 2800);
       } else if (a === "pulse_linked") {
         pulseSelector("#linkedBox,#rulesBox", 2800);
+      } else if (a === "pulse_cap") {
+        pulseSelector("#capMetrics,#mapCaptureChip,#budgetSense", 3000);
+      } else if (a === "pulse_rule_story") {
+        pulseSelector("#ruleStoryPanel,#alertCopyBox", 3000);
+        if (typeof window.refreshAlertCopyStory === "function") window.refreshAlertCopyStory();
       } else if (a === "pulse_nav") {
         pulseSelector(".page-nav", 2800);
       } else if (a === "goto_traffic") {
@@ -1718,6 +2007,10 @@
     }
     if (title) title.textContent = step.title;
     if (body) body.textContent = step.body;
+    if (step.say && step._said !== i) {
+      step._said = i;
+      appendMsg("bot", step.say).catch(() => {});
+    }
     if (prog) {
       const same = steps.filter((s) => s.phase === phase);
       const idxInPhase = same.findIndex((s) => s === step) + 1;
@@ -1786,7 +2079,9 @@
     const needPage = normTourPage(steps[startI].page);
     if (needPage !== currentTourPage()) {
       saveTourResume(startI);
-      location.href = needPage === "/traffic" ? "/traffic" : needPage === "/vision" ? "/vision" : "/";
+      location.href = resolveHref(
+        needPage === "/traffic" ? "/traffic" : needPage === "/vision" ? "/vision" : "/"
+      );
       return;
     }
     tourState = { i: startI, steps, active: true, full: true };
@@ -1942,25 +2237,26 @@
     if (k === 2) {
       return {
         primary: [
-          { q: "解釋此地", label: "解釋此地" },
+          { q: "解釋Capture", label: "解釋Capture" },
           { q: "開始導覽", label: "導覽" },
-          { q: "加入建設", label: "加入建設" },
-          { q: "常見問題", label: "常見問題" },
+          { q: "解釋此地", label: "解釋此地" },
+          { q: "本頁在做什麼", label: "本頁" },
         ],
         more: [
           { q: "完整導覽", label: "完整導覽" },
           { q: "施工前假車流", label: "施工前車流" },
           { q: "施工後假車流", label: "施工後車流" },
+          { q: "加入建設", label: "加入建設" },
           { q: "建議改善", label: "建議改善" },
-          { q: "Capture@10%", label: "Capture" },
-          { q: "本頁在做什麼", label: "本頁" },
+          { q: "公式解釋", label: "公式" },
+          { q: "常見問題", label: "常見問題" },
         ],
       };
     }
     if (k === 3) {
       return {
         primary: [
-          { q: "解釋此地", label: "解釋此地" },
+          { q: "規則到通報文案", label: "規則→通報" },
           { q: "開始導覽", label: "導覽" },
           { q: "本頁在做什麼", label: "本頁" },
           { q: "切到①", label: "回①" },
@@ -1969,23 +2265,26 @@
           { q: "完整導覽", label: "完整導覽" },
           { q: "常見問題", label: "常見問題" },
           { q: "公式解釋", label: "公式" },
+          { q: "決策原型限制", label: "限制" },
           { q: "切到②", label: "去②" },
         ],
       };
     }
     return {
       primary: [
-        { q: "解釋此地", label: "解釋此地" },
-        { q: "開始導覽", label: "導覽" },
-        { q: "建議改善", label: "建議改善" },
-        { q: "漏網西勢路", label: "漏網" },
+        { q: "公式解釋", label: "公式" },
+        { q: "完整導覽", label: "完整導覽" },
+        { q: "解釋Capture", label: "解釋Capture" },
+        { q: "決策原型限制", label: "限制" },
       ],
       more: [
-        { q: "完整導覽", label: "完整導覽" },
-        { q: "預算1000萬", label: "預算方案" },
+        { q: "定位漏網", label: "定位漏網" },
+        { q: "示範預算5000萬", label: "示範預算" },
+        { q: "解釋此地", label: "解釋此地" },
+        { q: "建議改善", label: "建議改善" },
+        { q: "開始導覽", label: "本頁導覽" },
+        { q: "第二示範臺北中山", label: "第二示範" },
         { q: "常見問題", label: "常見問題" },
-        { q: "公式解釋", label: "公式" },
-        { q: "Capture@10%", label: "Capture" },
         { q: "匯入資料", label: "匯入" },
         { q: "本頁在做什麼", label: "本頁" },
       ],
@@ -1999,21 +2298,23 @@
         <label class="field">分析縣市（同時限一市）
           <select id="citySelect"></select>
         </label>
-        <p class="muted" id="cityHint" style="margin:0.25rem 0 0"></p>
+        <p class="muted" id="cityHint"></p>
         <div id="districtWrap" style="display:none">
           <label class="field">行政區
             <select id="districtSelect"></select>
           </label>
         </div>
         <div class="project-block" id="projectBlock">
-          <label class="field">專案資料夾
-            <select id="projectSelect"></select>
+          <label class="field"><span>專案資料夾<span class="muted" style="font-weight:500">（空白＝不使用）</span></span>
+            <select id="projectSelect" title="空白＝不使用專案；選專案會同步上方縣市／行政區">
+              <option value="none">（空白）</option>
+            </select>
           </label>
           <div class="project-actions">
             <button type="button" class="btn ghost" id="btnNewProject">新建</button>
             <button type="button" class="btn ghost" id="btnDelProject">整包刪</button>
           </div>
-          <p class="muted" id="projectHint" style="margin:0.2rem 0"></p>
+          <p class="muted" id="projectHint"></p>
           <div class="import-row">
             <select id="importKind" title="匯入類型與寫入方式">
               <option value="accidents">事故／最新事件（追加）</option>
@@ -2028,15 +2329,20 @@
           </div>
           <div class="muted" id="importSummary" style="margin:0.25rem 0;font-size:0.78rem"></div>
           <div class="run-row">
-            <span class="muted" style="font-size:0.78rem">訓練年</span>
+            <span class="muted" style="font-size:0.78rem">訓練 110–113 年，114 年只當答案</span>
+            <button type="button" class="btn" id="btnCityRun">開始計算</button>
+          </div>
+          <details class="muted" style="font-size:0.78rem"><summary>有匯入自己的事故時：選年份</summary>
+          <div class="run-row">
             <label><input type="checkbox" id="ty112" checked />112</label>
             <label><input type="checkbox" id="ty113" checked />113</label>
             <label><input type="checkbox" id="ty114" title="114 常作回測答案年；勾選也會自動自 y_train 剔除" />114</label>
             <label>預測
               <select id="predictYear"><option value="115" selected>115</option><option value="114">114</option></select>
             </label>
-            <button type="button" class="btn" id="btnCityRun">開始計算</button>
           </div>
+          <p style="margin:0.15rem 0">匯入的事故通常只有部分年份，會改用舊版算法。</p>
+          </details>
           <div class="job-progress"><div id="jobBar"></div></div>
           <p class="muted" id="jobLabel" style="margin:0.15rem 0;font-size:0.75rem">計算進度</p>
         </div>
@@ -2079,13 +2385,20 @@
       const pending = loadPendingActions();
       if (pending.length) applyActions(pending, { skipConfirm: true }).catch(console.error);
     }, 700);
-    // 完整導覽跨頁接續（①→②→③）
-    setTimeout(() => {
+    // 完整導覽跨頁接續（①→②→③）；②等地圖／表就緒再續，避免空圖 spotlight
+    setTimeout(async () => {
       const resume = loadTourResume();
-      if (resume && resume.i != null) {
-        startSiteTour({ force: true, resumeIndex: resume.i });
-        appendMsg("bot", "繼續完整導覽（跨頁接續中）…", { typewriter: true }).catch(() => {});
+      if (!resume || resume.i == null) return;
+      if (PAGE.startsWith("/traffic")) {
+        await waitPage2TourReady();
       }
+      const phaseHint = PAGE.startsWith("/traffic")
+        ? "②呈現：先看 Capture 數字，再試做車流前後。"
+        : PAGE.startsWith("/vision")
+          ? "③Demo：規則→通報是延伸，決策仍回①。"
+          : "繼續完整導覽…";
+      startSiteTour({ force: true, resumeIndex: resume.i });
+      appendMsg("bot", `跨頁接續｜${phaseHint}`, { typewriter: true }).catch(() => {});
     }, 900);
   });
 

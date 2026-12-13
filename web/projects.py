@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from web import visitor
+
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = ROOT / "user_projects"
 ACTIVE_FILE = PROJECTS / "_active.json"
@@ -30,12 +32,22 @@ def ensure_root() -> None:
         (PROJECTS / ".gitkeep").write_text("", encoding="utf-8")
 
 
+class ProjectIdError(ValueError):
+    """專案 id 格式不合法（API 回 400）。"""
+
+
 def _proj_dir(project_id: str) -> Path:
     ensure_root()
     pid = re.sub(r"[^a-zA-Z0-9_\-]", "", project_id or "")
     if not pid:
-        raise ValueError("無效專案 id")
+        raise ProjectIdError("無效專案 id")
     return PROJECTS / pid
+
+
+def _require_project(project_id: str) -> None:
+    """寫入前先確認專案存在，避免替不存在的 id 建出空資料夾。"""
+    if not _manifest_path(project_id).exists():
+        raise FileNotFoundError(f"專案不存在：{project_id}")
 
 
 def _manifest_path(project_id: str) -> Path:
@@ -119,8 +131,10 @@ def list_projects() -> dict:
     return {"projects": items, "active_project_id": active}
 
 
-def find_ready_project_for_city(city_id: str, district: str | None = None) -> dict | None:
-    """找該縣市已就緒的預測專案（可指定行政區）。"""
+def find_ready_project_for_city(
+    city_id: str, district: str | None = None, *, exact: bool = False
+) -> dict | None:
+    """找該縣市已就緒的預測專案（可指定行政區；exact＝行政區不符就不回其他區）。"""
     cid = (city_id or "").strip()
     if not cid:
         return None
@@ -132,6 +146,8 @@ def find_ready_project_for_city(city_id: str, district: str | None = None) -> di
         hit = [p for p in items if (p.get("district") or "") == dist]
         if hit:
             return hit[0]
+        if exact:
+            return None
     # 優先有行政區標記者
     with_dist = [p for p in items if p.get("district")]
     return (with_dist or items)[0]
@@ -148,6 +164,13 @@ def delete_project(project_id: str) -> None:
 
 def get_active_project_id() -> str | None:
     ensure_root()
+    mine = visitor.selection()
+    if mine is not None:
+        pid = mine.get("project_id")
+        try:
+            return pid if pid and _manifest_path(pid).exists() else None
+        except ProjectIdError:
+            return None
     if not ACTIVE_FILE.exists():
         return None
     try:
@@ -175,20 +198,26 @@ def get_active_project() -> dict | None:
 def set_active_project(project_id: str | None) -> dict | None:
     ensure_root()
     if project_id is None or project_id == "" or project_id == "none":
-        ACTIVE_FILE.write_text(json.dumps({"project_id": None}, ensure_ascii=False), encoding="utf-8")
+        if not visitor.update(project_id=""):
+            ACTIVE_FILE.write_text(json.dumps({"project_id": None}, ensure_ascii=False), encoding="utf-8")
         return None
     m = read_manifest(project_id)
-    ACTIVE_FILE.write_text(
-        json.dumps({"project_id": project_id, "updated_at": _now()}, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    if not visitor.update(project_id=project_id):
+        ACTIVE_FILE.write_text(
+            json.dumps({"project_id": project_id, "updated_at": _now()}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
     m["pack_ready"] = pack_ready(project_id)
-    # 專案帶縣市時同步切換 active city（他市①②標籤／地圖範圍）
+    # 專案帶縣市／行政區時同步上方分析縣市（避免與縣市選單衝突時以專案為準）
     if m.get("city_id"):
         try:
             from web.cities import set_active_city
 
-            set_active_city(str(m["city_id"]), allow_unready=True)
+            set_active_city(
+                str(m["city_id"]),
+                allow_unready=True,
+                district=(str(m.get("district") or "").strip() or None),
+            )
         except Exception:
             pass
     return m
@@ -276,6 +305,7 @@ def _row_issues(kind: str, row: dict, *, dup_keys: set[str] | None = None) -> li
 def list_rows(project_id: str, kind: str) -> list[dict]:
     if kind not in {"accidents", "construction"}:
         raise ValueError("kind 須為 accidents 或 construction")
+    _require_project(project_id)
     rows = _read_csv(_import_path(project_id, kind))
     # 重複座標：同一 lat|lon 出現 >1
     counts: dict[str, int] = {}
@@ -346,6 +376,7 @@ def filter_row_ids(
 
 
 def read_import_errors(project_id: str) -> dict:
+    _require_project(project_id)
     path = _proj_dir(project_id) / "imports" / "last_import_errors.json"
     if not path.exists():
         return {"errors": [], "kind": None, "filename": None, "updated_at": None}
@@ -459,9 +490,18 @@ def _parse_upload_bytes(data: bytes, filename: str) -> list[dict]:
     if name.endswith((".xlsx", ".xls")):
         import pandas as pd
 
-        df = pd.read_excel(io.BytesIO(data))
-        return df.fillna("").astype(str).to_dict(orient="records")
-    text = data.decode("utf-8-sig", errors="replace")
+        try:
+            df = pd.read_excel(io.BytesIO(data))
+        except ImportError as e:
+            raise ValueError("此環境無法讀取舊版 .xls，請另存為 .xlsx 或 CSV 再匯入") from e
+        except Exception as e:
+            raise ValueError("無法讀取 Excel 檔，請確認檔案未損毀，或另存為 .xlsx／CSV") from e
+        return df.astype(object).where(df.notna(), "").astype(str).to_dict(orient="records")
+    # 臺灣 Excel「CSV（逗號分隔）」預設存成 Big5（cp950），不能只當 UTF-8 讀
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp950", errors="replace")
     return list(csv.DictReader(io.StringIO(text)))
 
 
@@ -483,10 +523,19 @@ def _skip_reason(raw: dict, kind: str) -> str:
     return f"無法對應為{'事故' if kind == 'accidents' else '施工'}列"
 
 
+def _next_row_number(rows: list[dict]) -> int:
+    """接續現有最大編號；刪過列後不可用筆數推算，否則 row_id 會重複。"""
+    nums = [int(m.group(1)) for r in rows if (m := re.search(r"(\d+)$", str(r.get("row_id") or "")))]
+    return max(nums, default=0) + 1
+
+
 def import_file(project_id: str, kind: str, data: bytes, filename: str, *, replace: bool = False) -> dict:
     if kind not in {"accidents", "construction"}:
         raise ValueError("kind 須為 accidents 或 construction")
+    _require_project(project_id)
     raw_rows = _parse_upload_bytes(data, filename)
+    if not raw_rows:
+        raise ValueError("檔案沒有任何資料列，請確認第一列是欄名且下方有資料")
     mapped = []
     errors: list[dict] = []
     for i, raw in enumerate(raw_rows, start=1):
@@ -507,13 +556,12 @@ def import_file(project_id: str, kind: str, data: bytes, filename: str, *, repla
     path = _import_path(project_id, kind)
     existing = [] if replace else _read_csv(path)
     # reindex
-    start = len(existing) + 1
+    start = _next_row_number(existing)
     for j, row in enumerate(mapped):
         prefix = "a" if kind == "accidents" else "c"
         row["row_id"] = f"{prefix}{start + j}"
     combined = existing + mapped
     fields = ACCIDENT_FIELDS if kind == "accidents" else CONSTRUCTION_FIELDS
-    _write_csv(path, fields, combined)
     err_path = _proj_dir(project_id) / "imports" / "last_import_errors.json"
     err_path.parent.mkdir(parents=True, exist_ok=True)
     err_payload = {
@@ -525,6 +573,10 @@ def import_file(project_id: str, kind: str, data: bytes, filename: str, *, repla
         "errors": errors[:200],
     }
     err_path.write_text(json.dumps(err_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not mapped:
+        # 一筆都沒讀到：保留原有資料（尤其是「覆蓋」模式），並說明原因
+        raise ValueError(f"沒有可匯入的資料列（略過 {len(errors)} 筆）：{errors[0]['reason']}。原有資料未變更。")
+    _write_csv(path, fields, combined)
     man = read_manifest(project_id)
     man["note"] = (
         f"已匯入 {kind} +{len(mapped)} 筆（合計 {len(combined)}；略過 {len(errors)}）"
@@ -543,19 +595,23 @@ def import_file(project_id: str, kind: str, data: bytes, filename: str, *, repla
 
 
 def patch_rows(project_id: str, kind: str, updates: list[dict], *, delete_ids: list[str] | None = None) -> dict:
+    if kind not in {"accidents", "construction"}:
+        raise ValueError("kind 須為 accidents 或 construction")
+    _require_project(project_id)
     rows = _read_csv(_import_path(project_id, kind))
-    by_id = {str(r.get("row_id")): r for r in rows}
+    # 舊檔可能已有重複 row_id：逐列處理，不可用 dict 收斂，否則會靜默丟列
+    by_id: dict[str, list[dict]] = {}
+    for r in rows:
+        by_id.setdefault(str(r.get("row_id")), []).append(r)
     for u in updates or []:
-        rid = str(u.get("row_id") or "")
-        if rid not in by_id:
-            continue
-        if "enabled" in u:
-            by_id[rid]["enabled"] = "1" if u["enabled"] in (True, 1, "1", "true", "True") else "0"
-        for k in ("note", "type", "treatment", "road", "cost", "date", "year", "city", "district"):
-            if k in u and u[k] is not None:
-                by_id[rid][k] = str(u[k])
-    delete_set = set(delete_ids or [])
-    kept = [r for r in by_id.values() if str(r.get("row_id")) not in delete_set]
+        for r in by_id.get(str(u.get("row_id") or ""), []):
+            if "enabled" in u:
+                r["enabled"] = "1" if u["enabled"] in (True, 1, "1", "true", "True") else "0"
+            for k in ("note", "type", "treatment", "road", "cost", "date", "year", "city", "district"):
+                if k in u and u[k] is not None:
+                    r[k] = str(u[k])
+    delete_set = {str(x) for x in (delete_ids or [])}
+    kept = [r for r in rows if str(r.get("row_id")) not in delete_set]
     fields = ACCIDENT_FIELDS if kind == "accidents" else CONSTRUCTION_FIELDS
     _write_csv(_import_path(project_id, kind), fields, kept)
     return {"ok": True, "total": len(kept)}

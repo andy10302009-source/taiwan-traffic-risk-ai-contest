@@ -1,116 +1,83 @@
-"""α4：NB 基準＋LGBM 對照、EB、多門檻 Capture、敏感度、漏網／誤報。"""
+"""α4：跨區環境基準＋EB（四年歷史）、多門檻 Capture、敏感度、漏網／誤報。
+
+方案以 113 年挑選、114 年驗證（scripts/model_select.py、scripts/verify_new_model.py）：
+- 環境基準 μ：由其他 21 個行政區的路網與鄰近事故學來（永康不參與），不含自身歷史的變形。
+- EB：永康 110–113 年自身件數向 μ 收縮，年化成「每處每年期望件數」。
+- 排序：每處期望件數 r＝EB（不除以路長）。114 年只當答案。
+需要 raw/extra/network_features.parquet（scripts/model_select.py 產生）。
+"""
 
 from __future__ import annotations
 
 import json
 import platform
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import backtest_cities as bt  # noqa: E402
+import model_select as ms  # noqa: E402
+
 FEAT = ROOT / "features"
 RISK = ROOT / "risk"
 RISK.mkdir(exist_ok=True)
 
 RANDOM_STATE = 42
 N_JOBS = 1
-
-FEATURE_COLS = [
-    "pct_no_signal",
-    "pct_intersection",
-    "pct_night",
-    "pct_rain",
-    "pct_motorcycle",
-    "pct_pedestrian",
-    "pct_car",
-    "pct_poor_sight",
-    "speed_median",
-    "near_school",
-    "ped_phase",
-    "degree_proxy",
-    "bearing",
-    "ix_density_per_km",
-    "oneway",
-    "is_intersection_unit",
-]
+DISTRICT = "臺南市永康區"
+TRAIN = ["110", "111", "112", "113"]
+FEATURE_LABEL = {
+    "is_intersection_unit": "是否為路口", "length_m": "長度", "degree_proxy": "相連道路數", "oneway": "單行道",
+    "rank_max": "最高道路等級", "rank_min": "最低道路等級", "rank_sum": "相連道路等級合計", "lanes": "車道數",
+    "dist_signal": "距號誌距離", "dist_art": "距幹道距離", "ix_200": "200m 內路口數", "ix_500": "500m 內路口數",
+    "area_rate": "全區平均件數",
+    **{f"nb_{r}": f"周邊 {r}m 圈事故數（不含自己）" for r in (60, 150, 300, 800)},
+    **{f"nbn_{r}": f"{r}m 內地點數" for r in (60, 150, 300, 800)},
+}
 
 
-def capture_at(risk: pd.Series, actual: pd.Series, pct: float) -> dict:
-    n = len(risk)
-    k = max(1, int(np.ceil(pct * n)))
-    top = risk.nlargest(k).index
-    den = float(actual.sum())
-    captured = float(actual.loc[top].sum()) if den > 0 else 0.0
-    length = None
-    return {
-        "pct": pct,
-        "n_units": k,
-        "capture": captured / den if den > 0 else 0.0,
-        "captured_cases": captured,
-        "total_cases": den,
-    }
+def attach_network(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """永康單元對上路網特徵；回傳（永康、其他 21 區）。"""
+    from scipy.spatial import cKDTree
+    from shapely import wkt
+    import geopandas as gpd
+
+    net = pd.read_parquet(ROOT / "raw" / "extra" / "network_features.parquet")
+    yk, others = net[net.district == DISTRICT].reset_index(drop=True), net[net.district != DISTRICT].reset_index(drop=True)
+    segs = pd.read_parquet(FEAT / "segments.parquet").set_index("unit_id").loc[df["segment_id"]]
+    g = gpd.GeoSeries(segs["wkt"].map(wkt.loads).values, crs="EPSG:4326").to_crs(bt.CRS)
+    mid = [p.centroid if p.geom_type == "Polygon" else p.interpolate(0.5, normalized=True) for p in g]
+    key = lambda x, y, t, L: np.c_[x, y, (np.asarray(t) == "intersection") * 1e4, np.asarray(L)]  # noqa: E731
+    dist, ix = cKDTree(key(yk.cx, yk.cy, yk.unit_type, yk.length_m)).query(
+        key([p.x for p in mid], [p.y for p in mid], df.unit_type, df.length_m))
+    assert len(df) == len(yk) == len(set(ix)) and dist.max() < 1, f"路網特徵對不上：{len(df)} vs {len(yk)}，最遠 {dist.max():.1f}m"
+    out = yk.loc[ix].reset_index(drop=True)
+    for y in [*TRAIN, "114"]:
+        out[f"y_{y}"] = df[f"y_{y}"].to_numpy()
+    return out, others
 
 
-def coverage_length(df: pd.DataFrame, score: pd.Series, pct: float) -> float:
-    n = len(df)
-    k = max(1, int(np.ceil(pct * n)))
-    top = score.nlargest(k).index
-    return float(df.loc[top, "length_m"].sum() / max(df["length_m"].sum(), 1e-9))
-
-
-def fit_nb(df: pd.DataFrame):
-    """sklearn PoissonRegressor（statsmodels 若被擋則備援）；係數可報告方向。"""
+def fit_model(df: pd.DataFrame) -> tuple[np.ndarray, float, dict]:
+    """回傳（四年合計的環境基準 μ、φ、標準化係數）。"""
     from sklearn.linear_model import PoissonRegressor
     from sklearn.preprocessing import StandardScaler
 
-    cols = [c for c in FEATURE_COLS if c in df.columns]
-    X = df[cols].fillna(0).astype(float).values
-    y = df["y_train"].astype(float).values
-    length = np.maximum(df["length_m"].astype(float).values, 1.0)
-    rate = y / length
-    scaler = StandardScaler()
-    Xs = scaler.fit_transform(X)
-    model = PoissonRegressor(alpha=1.0, max_iter=800)
-    model.fit(Xs, rate)
-    mu = np.maximum(model.predict(Xs) * length, 1e-6)
-    resid = y - mu
-    s2 = float(np.var(resid))
-    mu_bar = float(np.mean(mu))
-    phi = max(mu_bar**2 / max(s2 - mu_bar, 1e-3), 0.5)  # 僅用訓練期
-    coef = {c: float(v) for c, v in zip(cols, model.coef_)}
-    return (model, scaler, cols), mu, phi, coef
-
-
-def fit_lgbm(df: pd.DataFrame):
-    try:
-        import lightgbm as lgb
-    except Exception as exc:
-        print(f"LightGBM unavailable: {exc}")
-        return None, None
-    cols = [c for c in FEATURE_COLS if c in df.columns]
-    X = df[cols].fillna(0).astype(float)
-    y = df["y_train"].astype(float)
-    length = np.maximum(df["length_m"].astype(float), 1.0)
-    # 112 訓、113 驗（時間驗證，控過擬合）
-    tr = df["roc_year_proxy"] == "112" if "roc_year_proxy" in df.columns else None
-    model = lgb.LGBMRegressor(
-        objective="poisson",
-        n_estimators=200,
-        learning_rate=0.05,
-        num_leaves=15,
-        min_child_samples=40,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        random_state=RANDOM_STATE,
-        n_jobs=N_JOBS,
-        verbose=-1,
-    )
-    # 無逐年列時用全訓練；內部用 y_112 當半監督權重
-    model.fit(X, y, sample_weight=length)
-    mu = np.maximum(model.predict(X), 1e-6)
-    return model, mu
+    yk, others = attach_network(df)
+    f = pd.concat([yk, others], ignore_index=True)
+    tot = sum(f[f"y_{y}"].to_numpy(float) for y in TRAIN)
+    g, nbc = ms.add_neighbors(f, tot)
+    cols = ms.NET + nbc
+    X = np.log1p(g[cols].fillna(0).clip(lower=0))
+    te = (f.district == DISTRICT).to_numpy()
+    sc = StandardScaler().fit(X[~te])
+    m = PoissonRegressor(alpha=0.01, max_iter=1000).fit(sc.transform(X[~te]), tot[~te])
+    mu = m.predict(sc.transform(X[te]))
+    mu = np.maximum(mu * tot[te].sum() / mu.sum(), 1e-6)
+    return mu, ms.nb_phi(tot[te], mu), {c: float(v) for c, v in zip(cols, m.coef_)}
 
 
 def count_metrics(y_true, y_pred) -> dict:
@@ -127,144 +94,84 @@ def count_metrics(y_true, y_pred) -> dict:
 
 
 def main() -> None:
-    df = pd.read_parquet(FEAT / "segment_features.parquet").copy()
-    df = df[df["length_m"] > 0].copy()
+    df = pd.read_parquet(FEAT / "segment_features.parquet").reset_index(drop=True)
     df["length_m"] = df["length_m"].astype(float)
-    for c in FEATURE_COLS:
-        if c not in df.columns:
-            df[c] = 0.0
+    assert (df["length_m"] > 0).all()
+    years = len(TRAIN)
+    mu_total, phi, coef = fit_model(df)
+    df["mu_nb"] = mu_total / years
+    w = 1.0 / (1.0 + mu_total / phi)
+    df["eb"] = (w * mu_total + (1 - w) * df["y_train"]) / years  # 每處每年期望件數（非機率）
+    df["r"] = df["eb"]
+    df["hotspot_112"], df["hotspot_113"] = df["y_112"].astype(float), df["y_113"].astype(float)
+    df["pure_history"], df["pure_model"] = df["y_train"] / years, df["mu_nb"]
 
-    print("fitting NB/Poisson baseline...")
-    nb_pack, mu_nb, phi, coef = fit_nb(df)
-    df["mu_nb"] = mu_nb
-
-    print("fitting LightGBM (regularized)...")
-    lgbm, mu_lgb = fit_lgbm(df)
-    if mu_lgb is None:
-        df["mu_lgbm"] = df["mu_nb"]
-        used = "nb_only"
-        lgbm_wins = False
-    else:
-        df["mu_lgbm"] = mu_lgb
-        used = "nb+lgbm"
-        # 以 114 上的 MAE 比較（僅報告，主排序仍可用 EB）
-        lgbm_wins = float(np.mean(np.abs(df["y_114"] - df["mu_lgbm"]))) < float(
-            np.mean(np.abs(df["y_114"] - df["mu_nb"]))
-        )
-
-    # EB：φ 來自訓練；期望件數（非機率）
-    w = 1.0 / (1.0 + df["mu_nb"] / phi)
-    df["eb"] = w * df["mu_nb"] + (1 - w) * df["y_train"]
-    df["r"] = df["eb"] / df["length_m"]  # 單位長度風險；無法完全排除交通量差異
-    df["hotspot_112"] = df["y_112"] / df["length_m"]
-    df["hotspot_113"] = df["y_113"] / df["length_m"]
-    df["pure_history"] = df["y_train"] / df["length_m"]
-    df["pure_model"] = df["mu_nb"] / df["length_m"]
-
-    # 主排序：若 LGBM 未明顯勝，採 NB+EB
-    if used == "nb+lgbm" and lgbm_wins:
-        sort_note = "LGBM 在 114 MAE 略優，仍以較穩定的 NB＋EB 為主排序（對照保留）"
-    else:
-        sort_note = "兩模型表現相近或 LGBM 未明顯勝，主排序採用較穩定的 NB＋EB"
-
+    y, L = df["y_114"].to_numpy(float), df["length_m"].to_numpy()
     metrics = {
-        "nb_vs_y114": count_metrics(df["y_114"], df["mu_nb"]),
-        "lgbm_vs_y114": count_metrics(df["y_114"], df["mu_lgbm"]),
-        "eb_vs_y114": count_metrics(df["y_114"], df["eb"]),
+        "nb_vs_y114": count_metrics(y, df["mu_nb"]),
+        "eb_vs_y114": count_metrics(y, df["eb"]),
+        "history4_vs_y114": count_metrics(y, df["pure_history"]),
+        "hotspot113_vs_y114": count_metrics(y, df["y_113"]),
         "note": "計數資料不以 R² 為主；報告 MAE／RMSE／Poisson deviance／Capture。",
         "zero_inflation_note": "大量路段 y_train=0；未做 ZINB，列為限制。",
-        "length_note": "length_m 為 exposure／分母，非因果「路長所以危險」。長路段可能累積更多事故，r=EB/L 仍無法完全排除交通量差異。",
-        "sort_policy": sort_note,
-        "eb_definition": "EB 是估計的期望事故件數，用來降低小樣本波動；不是發生事故的機率，也不是「修正錯誤」。",
-        "time_validation": "特徵與排序僅用 112–113；114 只用於 Capture／驗證（非隨機切分）。",
-        "no_leakage": "訓練特徵不含 114 年事故型態占比。",
+        "length_note": "排序用每處期望件數，不除以路長；前 10% 的路長占比另列於 capture.json。",
+        "sort_policy": "方案以 113 年挑選（只用 110–112），選定後以 114 年驗證。",
+        "eb_definition": "EB 是估計的每處每年期望事故件數，用來降低小樣本波動；不是發生事故的機率。",
+        "time_validation": "特徵與排序僅用 110–113；114 只用於 Capture／驗證（非隨機切分）。",
+        "no_leakage": "環境基準不含自身事故型態占比；訓練不含 114 年。",
     }
 
-    # Capture 多門檻＋隨機基準＋路長覆蓋
-    capture = {"model_used": used, "phi_train_only": float(phi), "n_segments": int(len(df))}
-    for pct in (0.10, 0.20, 0.30):
+    scores = {"model": df["eb"], "hotspot112": df["y_112"], "hotspot113": df["y_113"],
+              "pure_model": df["mu_nb"], "pure_history": df["y_train"]}
+    capture = {
+        "model_version": "v2", "model_used": "跨區環境基準＋EB", "phi_train_only": float(phi), "n_segments": int(len(df)),
+        "train_years": TRAIN, "train_label": "110–113", "rank_basis": "per_site",
+    }
+    rng = np.random.default_rng(RANDOM_STATE)
+    boot = rng.multinomial(len(y), np.full(len(y), 1 / len(y)), size=bt.N_BOOT).astype(float)
+    for pct in bt.PCTS:
         key = int(pct * 100)
-        cm = capture_at(df["r"], df["y_114"], pct)
-        ch112 = capture_at(df["hotspot_112"], df["y_114"], pct)
-        ch = capture_at(df["hotspot_113"], df["y_114"], pct)
-        ceb = capture_at(df["eb"] / df["length_m"], df["y_114"], pct)
-        cmod = capture_at(df["pure_model"], df["y_114"], pct)
-        chis = capture_at(df["pure_history"], df["y_114"], pct)
-        # 隨機基準：期望約等於 pct
-        rng = np.random.default_rng(RANDOM_STATE)
-        rand_caps = []
-        for _ in range(50):
-            idx = rng.choice(df.index, size=max(1, int(np.ceil(pct * len(df)))), replace=False)
-            rand_caps.append(float(df.loc[idx, "y_114"].sum() / max(df["y_114"].sum(), 1)))
-        capture[f"Capture_model_{key}pct"] = round(cm["capture"], 4)
-        capture[f"Capture_hotspot112_{key}pct"] = round(ch112["capture"], 4)
-        capture[f"Capture_hotspot113_{key}pct"] = round(ch["capture"], 4)
-        capture[f"Capture_pure_model_{key}pct"] = round(cmod["capture"], 4)
-        capture[f"Capture_pure_history_{key}pct"] = round(chis["capture"], 4)
-        capture[f"Capture_random_{key}pct_mean"] = round(float(np.mean(rand_caps)), 4)
-        capture[f"length_coverage_model_{key}pct"] = round(coverage_length(df, df["r"], pct), 4)
-        capture[f"n_units_{key}pct"] = cm["n_units"]
-
-    capture["Capture_model_10pct"] = capture["Capture_model_10pct"]
+        hit = {n: bt.top_weight(s.to_numpy(float), pct) for n, s in scores.items()}  # 同分取期望值
+        for n, h in hit.items():
+            capture[f"Capture_{n}_{key}pct"] = round(float((h * y).sum() / y.sum()), 4)
+        capture[f"Capture_random_{key}pct_mean"] = pct
+        capture[f"length_coverage_model_{key}pct"] = round(float((hit["model"] * L).sum() / L.sum()), 4)
+        capture[f"n_units_{key}pct"] = int(np.ceil(pct * len(df)))
+        den = boot @ y
+        cap = (boot @ (hit["model"] * y)) / den
+        diff = cap - (boot @ (hit["hotspot113"] * y)) / den
+        capture[f"ci95_model_{key}pct"] = [round(float(v), 4) for v in np.percentile(cap, [2.5, 97.5])]
+        capture[f"ci95_model_minus_hotspot113_{key}pct"] = [round(float(v), 4) for v in np.percentile(diff, [2.5, 97.5])]
     capture["disclaimer"] = (
         "Capture 不是分類準確率，而是「用某種排序取前 k%」能捕捉多少實際（114）傷亡事故。"
-        "114 是答案 y，不能再當一條排序線（否則用答案評答案）。"
+        "114 是答案 y，不能再當一條排序線（否則用答案評答案）。雙向道路只算一次；同分取期望值。"
     )
     (RISK / "capture.json").write_text(json.dumps(capture, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 敏感度摘要
     sensitivity = {
         "at_10pct": {
-            "EB_r": capture["Capture_model_10pct"],
-            "hotspot_112": capture["Capture_hotspot112_10pct"],
-            "hotspot_113": capture["Capture_hotspot113_10pct"],
-            "pure_model": capture["Capture_pure_model_10pct"],
-            "pure_history": capture["Capture_pure_history_10pct"],
-            "random": capture["Capture_random_10pct_mean"],
+            "EB_r": capture["Capture_model_10pct"], "hotspot_112": capture["Capture_hotspot112_10pct"],
+            "hotspot_113": capture["Capture_hotspot113_10pct"], "pure_model": capture["Capture_pure_model_10pct"],
+            "pure_history": capture["Capture_pure_history_10pct"], "random": capture["Capture_random_10pct_mean"],
         },
-        "note": "比較 112／113 熱點、純模型、EB 與隨機的 Capture@10%；皆以 114 為答案。",
+        "note": "比較 112／113 熱點、純環境基準、EB、四年歷史與隨機的 Capture@10%；皆以 114 為答案。",
     }
     (RISK / "sensitivity.json").write_text(json.dumps(sensitivity, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    # 係數方向（標準化後）：每 +1 SD 對 rate 的影響；另給夜間 +0.1 的近似
-    coef_report = []
-    for name, v in sorted(coef.items(), key=lambda x: -abs(x[1])):
-        coef_report.append(
-            {
-                "feature": name,
-                "coef_standardized": round(v, 4),
-                "direction": "正相關" if v > 0 else "負相關",
-                "approx_note": "係數為標準化後對事故率的方向；非因果。",
-            }
-        )
-    if "pct_night" in coef:
-        # rate' / rate ≈ exp(β * Δz)；粗估 Δ(占比0.1) 需除以訓練 SD
-        sd = float(df["pct_night"].std() or 1)
-        dz = 0.1 / sd
-        ratio = float(np.exp(coef["pct_night"] * dz))
-        night_counterfactual = {
-            "feature": "pct_night",
-            "delta_pp": 10,
-            "expected_rate_ratio": round(ratio, 3),
-            "note": "模擬：夜間占比+10個百分點時，依係數粗估期望事故率倍率；非保證。",
-        }
-    else:
-        night_counterfactual = None
+    coef_report = [
+        {"feature": c, "label": FEATURE_LABEL.get(c, c), "coef_standardized": round(v, 4),
+         "direction": "正相關" if v > 0 else "負相關", "approx_note": "由其他 21 區學得的標準化係數；相關非因果。"}
+        for c, v in sorted(coef.items(), key=lambda x: -abs(x[1]))
+    ]
     (RISK / "coefficients.json").write_text(
-        json.dumps(
-            {"coefficients": coef_report, "night_plus_10pp": night_counterfactual, "metrics": metrics},
-            ensure_ascii=False,
-            indent=2,
-        ),
+        json.dumps({"coefficients": coef_report, "night_plus_10pp": None, "metrics": metrics}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
-    n = len(df)
-    k10 = max(1, int(np.ceil(0.10 * n)))
-    model_top = set(df.nlargest(k10, "r")["segment_id"])
-    hot_top = set(df.nlargest(k10, "hotspot_113")["segment_id"])
+    k10 = int(np.ceil(0.10 * len(df)))
     df["rank_model"] = df["r"].rank(ascending=False)
-    df["rank_hot"] = df["hotspot_113"].rank(ascending=False)
+    df["rank_hot"] = df["hotspot_113"].rank(ascending=False, method="min")  # 同分一律算熱點有入選，漏網才不會高估
+    model_top = set(df.nlargest(k10, "r")["segment_id"])
+    hot_top = set(df.loc[df["rank_hot"] <= k10, "segment_id"])
     df["in_model_top10"] = df["segment_id"].isin(model_top)
     df["in_hot_top10"] = df["segment_id"].isin(hot_top)
 
@@ -314,7 +221,7 @@ def main() -> None:
         "cases": miss_rows,
         "primary": miss_rows[0] if miss_rows else {},
         "common_features": common,
-        "rule": "先用 112–113 排序，再看 114；避免事後挑選偏差。",
+        "rule": "先用 110–113 排序，再看 114；避免事後挑選偏差。",
     }
     # 兼容舊 UI：扁平 primary 欄位
     if miss_rows:
@@ -345,8 +252,8 @@ def main() -> None:
         "numpy": np.__version__,
         "random_state": RANDOM_STATE,
         "n_jobs": N_JOBS,
-        "data_years": "112-114 ROC",
-        "data_updated": "features from 112-113; label 114",
+        "data_years": "110-114 ROC",
+        "data_updated": "features from 110-113; label 114",
     }
     try:
         import lightgbm as lgb

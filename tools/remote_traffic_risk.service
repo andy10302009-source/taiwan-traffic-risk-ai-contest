@@ -1,0 +1,20 @@
+[Unit]
+Description=Andy traffic-risk FastAPI (III_Demo/Andy/traffic)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/works/all-in-one/Andy/programs/traffic-risk
+Environment=PYTHONUNBUFFERED=1
+# root-path 必須與 nginx 對外前綴一致，否則 OpenAPI／轉址會錯
+ExecStart=/root/works/all-in-one/Andy/programs/traffic-risk/.venv/bin/uvicorn web.server:app --host 127.0.0.1 --port 8012 --root-path /III_Demo/Andy/traffic
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+StandardOutput=append:/var/log/andy-traffic-risk.log
+StandardError=append:/var/log/andy-traffic-risk.log
+
+[Install]
+WantedBy=multi-user.target

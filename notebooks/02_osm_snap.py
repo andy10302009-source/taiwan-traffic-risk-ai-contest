@@ -73,6 +73,15 @@ def split_line(line: LineString, max_len: float) -> list[LineString]:
     return segs or [line]
 
 
+def drop_reverse_twins(edges):
+    """雙向道路在 OSM 圖裡兩個方向各一條線；幾何相同（方向相反）者只留第一條。"""
+    def key(g):
+        pts = tuple((round(x, 2), round(y, 2)) for x, y in g.coords)
+        return min(pts, pts[::-1])
+
+    return edges[~edges.geometry.map(key).duplicated()]
+
+
 def build_network():
     import osmnx as ox
 
@@ -148,6 +157,9 @@ def build_network():
                 sid += 1
 
     segs = gpd.GeoDataFrame(rows, geometry="geometry", crs=CRS_TM2)
+    before = len(segs)
+    segs = drop_reverse_twins(segs).reset_index(drop=True)  # 編號沿用，保留的路段 ID 不變
+    print(f"雙向道路去重: {before:,} → {len(segs):,}")
 
     # 路口單元：節點緩衝區（以點代表，吸附用）
     ix_rows = []

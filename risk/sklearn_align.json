@@ -1,11 +1,11 @@
 {
-  "rf_cv_accuracy": 0.964,
-  "logistic_cv_accuracy": 0.956,
-  "rf_train_accuracy": 1.0,
-  "n_train": 795,
+  "rf_cv_accuracy": 0.97,
+  "logistic_cv_accuracy": 0.963,
+  "rf_train_accuracy": 0.999,
+  "n_train": 1445,
   "label_counts": {
-    "機車型": 690,
-    "車流衝突型": 105
+    "機車型": 1323,
+    "車流衝突型": 122
   },
   "video_align": {
     "n": 2,

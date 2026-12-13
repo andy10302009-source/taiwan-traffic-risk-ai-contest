@@ -1,4 +1,4 @@
-"""α3：單元（路口／路段）特徵表。僅用 112–113 建特徵；114 只當答案（防洩漏）。"""
+"""α3：單元（路口／路段）特徵表。僅用 110–113 建特徵；114 只當答案（防洩漏）。"""
 
 from __future__ import annotations
 
@@ -108,8 +108,8 @@ def main() -> None:
         sub = cases[cases["roc_year"] == y]
         return sub.groupby("segment_id").size().rename(f"y_{y}")
 
-    y112, y113, y114 = year_counts("112"), year_counts("113"), year_counts("114")
-    train = cases[cases["roc_year"].isin(["112", "113"])]
+    train_years = ["110", "111", "112", "113"]
+    train = cases[cases["roc_year"].isin(train_years)]
 
     # 嚴重度（附錄）：訓練期合計
     if "severity_S" in train.columns:
@@ -125,11 +125,9 @@ def main() -> None:
             base_cols.append(c)
 
     feat = segs.set_index("segment_id")[base_cols].copy()
-    feat["y_112"] = y112
-    feat["y_113"] = y113
-    feat["y_114"] = y114
-    feat[["y_112", "y_113", "y_114"]] = feat[["y_112", "y_113", "y_114"]].fillna(0).astype(int)
-    feat["y_train"] = feat["y_112"] + feat["y_113"]
+    for y in [*train_years, "114"]:
+        feat[f"y_{y}"] = year_counts(y).reindex(feat.index, fill_value=0).astype(int)
+    feat["y_train"] = feat[[f"y_{y}" for y in train_years]].sum(axis=1)
     if len(sev):
         feat["severity_train"] = sev
         feat["severity_114"] = sev114
@@ -141,7 +139,7 @@ def main() -> None:
     def mean_flag(col: str) -> pd.Series:
         return train.groupby("segment_id")[col].mean()
 
-    # ★ 特徵僅來自 112–113（train）；絕不使用 114 年型態占比
+    # ★ 特徵僅來自 110–113（train）；絕不使用 114 年型態占比
     feat["pct_no_signal"] = mean_flag("no_signal")
     feat["pct_intersection"] = mean_flag("is_intersection")
     feat["pct_night"] = mean_flag("is_night")
@@ -218,7 +216,7 @@ def main() -> None:
     out = FEAT / "segment_features.parquet"
     feat.to_parquet(out, index=False)
     print(f"wrote {out} rows={len(feat):,} train_cases={int(feat['y_train'].sum()):,}")
-    print("NOTE: features from 112-113 only; y_114 is label only (no leakage).")
+    print("NOTE: features from 110-113 only; y_114 is label only (no leakage).")
     print("done α3")
 
 

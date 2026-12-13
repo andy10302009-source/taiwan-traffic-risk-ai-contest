@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-from functools import lru_cache
+import threading
+from collections import OrderedDict
+from functools import wraps
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from shapely import wkt
+
+from web import visitor
 
 ROOT = Path(__file__).resolve().parents[1]
 RISK = ROOT / "risk"
@@ -16,6 +20,65 @@ FEAT = ROOT / "features"
 ALERTS = ROOT / "alerts"
 YK_BOUNDS = [[22.985, 120.205], [23.075, 120.295]]
 YK_CENTER = [23.03, 120.25]
+
+
+_COMPUTE_LOCK = threading.RLock()
+
+
+_CACHE_PACKS = 4  # 同時保留幾個資料包（不同訪客可能各看一區）
+
+
+def _pack_key() -> str:
+    """目前請求用的資料包；檔案更新後 key 會變，自動重讀。不在網頁請求中則固定為空字串。"""
+    s = visitor.state()
+    if s is None:
+        return ""
+    if "pack_key" not in s:
+        from web.cities import city_paths
+
+        risk = city_paths()["risk"]
+        cards = risk / "segment_cards.json"
+        s["pack_key"] = f"{risk}|{cards.stat().st_mtime_ns if cards.exists() else 0}"
+    return s["pack_key"]
+
+
+def _cached_until_cleared(fn):
+    """依資料包快取，到 cache_clear() 為止。
+
+    與 lru_cache 的差別：同時到達的請求只算一次；計算途中若切換縣市／專案，
+    舊資料不會被存成新縣市的結果，而是重算。
+    """
+    state: dict = {"gen": 0}
+    values: OrderedDict = OrderedDict()
+    guard = threading.Lock()
+
+    @wraps(fn)
+    def wrapper():
+        key = _pack_key()
+        with guard:
+            if key in values:
+                return values[key]
+        with _COMPUTE_LOCK:
+            while True:
+                with guard:
+                    if key in values:
+                        return values[key]
+                    gen = state["gen"]
+                value = fn()
+                with guard:
+                    if gen == state["gen"]:
+                        values[key] = value
+                        while len(values) > _CACHE_PACKS:
+                            values.popitem(last=False)
+                        return value
+
+    def cache_clear() -> None:
+        with guard:
+            state["gen"] += 1
+            values.clear()
+
+    wrapper.cache_clear = cache_clear
+    return wrapper
 
 
 def place_label(row) -> str:
@@ -368,8 +431,36 @@ def _f(x, nd: int = 6) -> float:
         return 0.0
 
 
-# 訓練期 112–113 兩年；答案年 114 一年。HSM 要求 N_pred／N_obs 同期間，再年化對齊。
+# 訓練期：新模型資料包（含 y_110、y_111）為 110–113 四年；舊算法專案（匯入自有事故或整個縣市）為 112–113 兩年。
+# 答案年 114 一年。HSM 要求 N_pred／N_obs 同期間，再年化對齊。
 TRAIN_YEARS = 2.0
+
+
+def is_v2(d) -> bool:
+    """新模型資料（四年訓練、每處排序、eb 已年化）；d 可為 DataFrame 或單列。"""
+    cols = d.columns if isinstance(d, pd.DataFrame) else (d.index if isinstance(d, pd.Series) else d)
+    return "y_110" in cols and "y_111" in cols
+
+
+def train_years_of(d) -> float:
+    return 4.0 if is_v2(d) else TRAIN_YEARS
+
+
+def train_label_of(d) -> str:
+    return "110–113" if is_v2(d) else "112–113"
+
+
+def train_counts_of(row) -> str:
+    """訓練期逐年件數，例：110–113 年 3／4／2／5。"""
+    years = ("110", "111", "112", "113") if is_v2(row) else ("112", "113")
+    return "／".join(str(int(row.get(f"y_{y}") or 0)) for y in years)
+
+
+def rank_length(df: pd.DataFrame) -> pd.Series:
+    """排序用的分母：新模型比「每處」件數（分母 1），舊專案包比「每公尺」。"""
+    if is_v2(df) or "length_m" not in df.columns:
+        return pd.Series(1.0, index=df.index)
+    return df["length_m"].fillna(1).astype(float).clip(lower=1)
 
 
 def train_phi() -> float:
@@ -384,6 +475,7 @@ def train_phi() -> float:
 def attach_hsm_annual_fields(df: pd.DataFrame, phi: float | None = None) -> pd.DataFrame:
     """向量化掛上年化 EB／PSI／Δ（供預算與報表；地圖 r 仍可用儲存混期）。"""
     out = df
+    years = train_years_of(df)
     if "mu_nb" not in out.columns:
         return out
     if phi is None:
@@ -406,19 +498,15 @@ def attach_hsm_annual_fields(df: pd.DataFrame, phi: float | None = None) -> pd.D
         y_train = out["y_112"].fillna(0).astype(float) + out["y_113"].fillna(0).astype(float)
     else:
         y_train = mu * 0.0
-    n_pred = mu * TRAIN_YEARS
+    n_pred = mu * years
     w = 1.0 / (1.0 + k_hsm * n_pred)
-    eb_hsm = (w * n_pred + (1.0 - w) * y_train) / TRAIN_YEARS
+    eb_hsm = (w * n_pred + (1.0 - w) * y_train) / years
     out = out.copy()
     out["eb_hsm_annual"] = eb_hsm
     if "eb" in out.columns:
         out["psi_legacy"] = out["eb"].fillna(0).astype(float) - mu
     out["psi"] = eb_hsm - mu
-    L = (
-        out["length_m"].fillna(1).astype(float).clip(lower=1)
-        if "length_m" in out.columns
-        else pd.Series(1.0, index=out.index)
-    )
+    L = rank_length(out)
     out["r_hsm"] = eb_hsm / L
     if "cmf" in out.columns and "p" in out.columns:
         cmf = out["cmf"].astype(float)
@@ -428,21 +516,21 @@ def attach_hsm_annual_fields(df: pd.DataFrame, phi: float | None = None) -> pd.D
         out.loc[cmf.isna(), "delta_hsm"] = 0.0
     elif "delta" in out.columns:
         # 退回：混期 Δ 年化近似 ÷Y
-        out["delta_hsm"] = out["delta"].fillna(0).astype(float) / TRAIN_YEARS
+        out["delta_hsm"] = out["delta"].fillna(0).astype(float) / years
     else:
         out["delta_hsm"] = 0.0
     if "delta_severity" in out.columns and "delta" in out.columns:
         d_old = out["delta"].fillna(0).astype(float).to_numpy(dtype=float)
         d_sev = out["delta_severity"].fillna(0).astype(float).to_numpy(dtype=float)
         d_h = out["delta_hsm"].fillna(0).astype(float).to_numpy(dtype=float)
-        ratio = np.full(len(out), 1.0 / TRAIN_YEARS, dtype=float)
+        ratio = np.full(len(out), 1.0 / years, dtype=float)
         ok = d_old > 1e-9
         ratio[ok] = d_h[ok] / d_old[ok]
         out["delta_severity_hsm"] = d_sev * ratio
     return out
 
 
-@lru_cache(maxsize=1)
+@_cached_until_cleared
 def transfer_cal_ab() -> tuple[float, float]:
     """112→113 線性校正 (a,b)，無 114 洩漏。失敗則 (0,1)。"""
     try:
@@ -514,23 +602,27 @@ def row_formulas(row, *, phi: float | None = None) -> dict:
     if phi is None:
         phi = train_phi()
     phi = max(float(phi), 1e-9)
+    years, v2 = train_years_of(row), is_v2(row)
     k_hsm = 1.0 / phi  # HSM overdispersion k
     mu = _f(row.get("mu_nb"), 6)
     y_train = _f(row.get("y_train") or (int(row.get("y_112") or 0) + int(row.get("y_113") or 0)), 4)
     L = max(_f(row.get("length_m"), 4), 1.0)
+    L_rank = 1.0 if v2 else L
     # 舊版混期（與儲存 eb 一致，供驗算）
     w_legacy = 1.0 / (1.0 + k_hsm * mu)
     eb_legacy = w_legacy * mu + (1.0 - w_legacy) * y_train
     # HSM 正確：兩年 ΣN_pred 後年化
-    hsm = hsm_eb_annual(mu, y_train, phi, train_years=TRAIN_YEARS)
+    hsm = hsm_eb_annual(mu, y_train, phi, train_years=years)
     w = float(hsm["w"])
     eb_hsm = float(hsm["eb_annual"])
+    if v2:  # 新模型的儲存 EB 就是年化值，沒有混期問題
+        w_legacy, eb_legacy = w, eb_hsm
     eb_stored = _f(row.get("eb"), 6)
     # 地圖／排序仍用儲存 EB；同時回傳 HSM 年化
     eb = eb_stored if eb_stored > 0 else _f(eb_legacy, 6)
     psi = _f(eb_hsm - mu, 6)
-    r = _f(eb / L, 8)
-    r_hsm = _f(eb_hsm / L, 8)
+    r = _f(eb / L_rank, 8)
+    r_hsm = _f(eb_hsm / L_rank, 8)
     cmf = row.get("cmf")
     p = _f(row.get("p"), 6)
     try:
@@ -554,7 +646,7 @@ def row_formulas(row, *, phi: float | None = None) -> dict:
     return {
         "phi": _f(phi, 6),
         "k_hsm": _f(k_hsm, 6),
-        "train_years": TRAIN_YEARS,
+        "train_years": years,
         "mu_nb": mu,
         "y_train": y_train,
         "length_m": L,
@@ -583,14 +675,14 @@ def row_formulas(row, *, phi: float | None = None) -> dict:
             # 相容鍵「EB」：給 improve_text／UI 使用（年化 HSM）
             "EB": (
                 f"EB_annual = [w·(μ·Y)+(1−w)·y_train]/Y = {eb_hsm:.4f}"
-                f"（Y={TRAIN_YEARS:.0f}；w={w:.4f}；儲存混期 EB={eb:.4f}；"
-                f"轉移校正={eb_cal:.4f}）"
+                + (f"（Y={years:.0f}；w={w:.4f}）" if v2 else
+                   f"（Y={years:.0f}；w={w:.4f}；儲存混期 EB={eb:.4f}；轉移校正={eb_cal:.4f}）")
             ),
             "EB_HSM": (
-                f"N_exp=w·(μ·Y)+(1−w)·y_train；Y={TRAIN_YEARS:.0f}；"
+                f"N_exp=w·(μ·Y)+(1−w)·y_train；Y={years:.0f}；"
                 f"w=1/(1+k·μY)={w:.4f}；EB_annual=N_exp/Y={eb_hsm:.4f}"
             ),
-            "EB_legacy_stored": (
+            "EB_legacy_stored": "新模型無混期值；儲存 EB＝年化 EB。" if v2 else (
                 f"儲存 EB（混期）= w_leg·μ+(1−w_leg)·y_train = "
                 f"{w_legacy:.4f}·{mu:.4f}+{1 - w_legacy:.4f}·{y_train:.2f} = {eb:.4f}"
             ),
@@ -599,11 +691,11 @@ def row_formulas(row, *, phi: float | None = None) -> dict:
                 f"（a,b 由 112→113 擬合，無 114 洩漏）"
             ),
             "w": (
-                f"w = 1/(1+k·μ·Y) = 1/(1+{k_hsm:.4f}·{mu:.4f}·{TRAIN_YEARS:.0f}) = {w:.4f}"
+                f"w = 1/(1+k·μ·Y) = 1/(1+{k_hsm:.4f}·{mu:.4f}·{years:.0f}) = {w:.4f}"
                 f"（HSM；k=1/φ，φ={phi:.4f}）"
             ),
             "PSI": f"PSI = EB_annual − μ = {eb_hsm:.4f} − {mu:.4f} = {psi:.4f}",
-            "r": f"r_map = EB_stored / L = {eb:.4f} / {L:.2f} = {r:.6f}；r_hsm={r_hsm:.6f}",
+            "r": f"r = EB_annual（每處每年期望件數，不除以路長）= {r:.4f}" if v2 else f"r_map = EB_stored / L = {eb:.4f} / {L:.2f} = {r:.6f}；r_hsm={r_hsm:.6f}",
             "CMF": (
                 f"μ_after = EB_annual·(1−p+p·CMF) = {eb_hsm:.4f}·(1−{p:.4f}+{p:.4f}·{cmf_f:.3f}) = {mu_after:.4f}"
                 if cmf_f is not None
@@ -627,6 +719,7 @@ def formula_audit(sample_n: int = 500) -> dict:
     """全表／抽樣核對儲存 EB、μ_after 與 HSM 即時公式是否一致。"""
     df = load_bundle()["df"]
     phi = train_phi()
+    v2, label = is_v2(df), train_label_of(df)
     if len(df) > sample_n:
         sample = df.sample(n=sample_n, random_state=42)
     else:
@@ -669,15 +762,15 @@ def formula_audit(sample_n: int = 500) -> dict:
         ),
         "mu_after_n": int(len(errs_after_legacy)),
         "ok": bool(eb_max < 1e-5 and psi_max < 1e-5),
-        "period_note": (
+        "period_note": "儲存 eb／μ_after／Δ 都是年化值。" if v2 else (
             "儲存 eb／μ_after 對齊舊混期；psi／delta_hsm 已改年化。"
             "mu_after_hsm_vs_stored_mean_abs 大屬預期（尺度差），非公式算錯。"
         ),
-        "train_years": TRAIN_YEARS,
+        "train_years": train_years_of(df),
         "data_prep": {
             "n_segments": int(len(df)),
             "y_train_mismatch": int(
-                (df["y_train"].fillna(0) - (df["y_112"].fillna(0) + df["y_113"].fillna(0))).abs().gt(0.01).sum()
+                (df["y_train"].fillna(0) - df[[c for c in ("y_110", "y_111", "y_112", "y_113") if c in df.columns]].fillna(0).sum(axis=1)).abs().gt(0.01).sum()
             )
             if {"y_train", "y_112", "y_113"}.issubset(df.columns)
             else None,
@@ -706,8 +799,8 @@ def formula_audit(sample_n: int = 500) -> dict:
             "intersection_n": int((df["unit_type"].astype(str) == "intersection").sum())
             if "unit_type" in df.columns
             else None,
-            "leakage_note": "特徵／排序僅用 112–113；y_114 只作答案年驗證；y_114_f 複本已丟棄",
-            "length_note": (
+            "leakage_note": f"特徵／排序僅用 {label}；y_114 只作答案年驗證；y_114_f 複本已丟棄",
+            "length_note": "排序用每處期望件數，不除以路長；路長只用來揭露前 10% 的路長占比。" if v2 else (
                 "路口單元 length_m 固定 50m 代理（非實測幾何），r=EB/L 於路口為相對排序用；"
                 "路段用 OSM 路長。"
             ),
@@ -725,7 +818,7 @@ def formula_audit(sample_n: int = 500) -> dict:
             ),
         },
         "literature": {
-            "HSM_EB": "w=1/(1+k·μ·Y)；年化 EB=N_exp/Y；本專案 k=1/φ，Y=2",
+            "HSM_EB": "w=1/(1+k·μ·Y)；年化 EB=N_exp/Y；本專案 k=1/φ，Y=" + f"{train_years_of(df):.0f}",
             "PSI": "PSI=EB_annual−μ＝HSM Part B Excess Expected with EB",
             "CMF_typed": "μ_after=EB_annual·(1−p+p·CMF)",
             "IOT_ref": "運研所混合車流／分流式指向線試辦相關事故約降 58%（示意對照，非直接代入 CMF）",
@@ -760,11 +853,18 @@ def formula_audit(sample_n: int = 500) -> dict:
     return audit
 
 
+def _top_weight(score: pd.Series, n: int) -> np.ndarray:
+    """各單元進入前 n 名的機率；同分平均分攤名額，結果不受檔案順序影響。"""
+    v = np.round(score.fillna(0).to_numpy(dtype=float), 12)
+    cut = np.sort(v)[::-1][min(n, len(v)) - 1]
+    above, tie = v > cut, v == cut
+    return above + tie * (n - above.sum()) / tie.sum()
+
+
 def _capture_at(score: pd.Series, y: pd.Series, pct: float) -> dict:
     n = max(1, int(np.ceil(pct * len(score))))
-    idx = score.fillna(0).nlargest(n).index
     total = float(y.sum())
-    hit = float(y.loc[idx].sum())
+    hit = float((_top_weight(score, n) * y.to_numpy(dtype=float)).sum())
     return {
         "capture": hit / max(total, 1.0),
         "n_units": n,
@@ -775,9 +875,8 @@ def _capture_at(score: pd.Series, y: pd.Series, pct: float) -> dict:
 
 def _coverage_length(df: pd.DataFrame, score: pd.Series, pct: float) -> float:
     n = max(1, int(np.ceil(pct * len(score))))
-    idx = score.fillna(0).nlargest(n).index
     L = df["length_m"].fillna(1).astype(float).clip(lower=1) if "length_m" in df.columns else pd.Series(1.0, index=df.index)
-    return float(L.loc[idx].sum() / max(float(L.sum()), 1.0))
+    return float((_top_weight(score, n) * L.to_numpy()).sum() / max(float(L.sum()), 1.0))
 
 
 def _finite(x, nd: int = 4):
@@ -808,11 +907,28 @@ def _count_metrics(y_true: pd.Series, y_pred: pd.Series) -> dict:
     }
 
 
+def _json_safe(o):
+    """NaN／inf → None：小行政區或答案年全為 0 時相關係數無定義，直接輸出會讓 API 500。"""
+    if isinstance(o, dict):
+        return {k: _json_safe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_json_safe(v) for v in o]
+    if isinstance(o, (float, np.floating)) and not np.isfinite(o):
+        return None
+    return o
+
+
+@_cached_until_cleared
 def live_eval_pack() -> dict:
     """由目前資料即時重算 Capture／敏感度／計數誤差（非靜態 JSON 複寫）。"""
+    return _json_safe(_compute_eval_pack())
+
+
+def _compute_eval_pack() -> dict:
     b = load_bundle()
     df = b["df"].copy()
-    L = df["length_m"].fillna(1).astype(float).clip(lower=1) if "length_m" in df.columns else pd.Series(1.0, index=df.index)
+    L = rank_length(df)
+    years, v2, label = train_years_of(df), is_v2(df), train_label_of(df)
     y114 = df["y_114"].fillna(0).astype(float) if "y_114" in df.columns else pd.Series(0.0, index=df.index)
     r = df["r"].fillna(0).astype(float) if "r" in df.columns else (df["eb"].fillna(0) / L)
     hotspot_112 = (df["y_112"].fillna(0).astype(float) / L) if "y_112" in df.columns else r * 0
@@ -864,7 +980,7 @@ def live_eval_pack() -> dict:
             "pure_history": capture["Capture_pure_history_10pct"],
             "random": capture["Capture_random_10pct_mean"],
         },
-        "note": "即時重算：比較 112／113 熱點、純模型、EB 與隨機的 Capture@10%；皆以 114 為答案。",
+        "note": "即時重算：比較 112／113 熱點、純模型、純歷史、EB 與隨機的 Capture@10%；皆以 114 為答案。",
         "source": "live_recompute",
     }
     lgbm_m: dict = {}
@@ -881,11 +997,11 @@ def live_eval_pack() -> dict:
     if "mu_nb" in df.columns:
         mu_s = df["mu_nb"].fillna(0).astype(float)
         yt_s = y_train.astype(float)
-        n_pred = mu_s * TRAIN_YEARS
+        n_pred = mu_s * years
         w_h = 1.0 / (1.0 + (1.0 / max(phi, 1e-9)) * n_pred)
-        eb_hsm = (w_h * n_pred + (1.0 - w_h) * yt_s) / TRAIN_YEARS
+        eb_hsm = (w_h * n_pred + (1.0 - w_h) * yt_s) / years
     else:
-        eb_hsm = (df["eb"].fillna(0).astype(float) / TRAIN_YEARS) if "eb" in df.columns else y114 * 0
+        eb_hsm = (df["eb"].fillna(0).astype(float) / years) if "eb" in df.columns else y114 * 0
     r_hsm = eb_hsm / L
     metrics = {
         "nb_vs_y114": _count_metrics(y114, df["mu_nb"]) if "mu_nb" in df.columns else {},
@@ -894,16 +1010,17 @@ def live_eval_pack() -> dict:
         "lgbm_vs_y114": lgbm_m,
         "note": (
             "計數誤差對答案年 114（一年）。eb_vs_y114＝HSM 多期後年化；"
-            "eb_legacy_vs_y114＝舊儲存混期 EB（一年μ＋兩年y_train）。不以 R² 為主。"
+            + ("" if v2 else "eb_legacy_vs_y114＝舊儲存混期 EB（一年μ＋兩年y_train）。")
+            + "不以 R² 為主。"
         ),
         "source": "live_recompute",
         "phi_train_only": phi,
-        "train_years": TRAIN_YEARS,
+        "train_years": years,
         "formulas": {
-            "EB": "N_exp=w·(μ·Y)+(1−w)·y_train；w=1/(1+k·μ·Y)；EB_annual=N_exp/Y；Y=2",
-            "EB_legacy": "舊：EB=w·μ+(1−w)·y_train（μ一年、y_train兩年，混期）",
+            "EB": "N_exp=w·(μ·Y)+(1−w)·y_train；w=1/(1+k·μ·Y)；EB_annual=N_exp/Y；Y=" + f"{years:.0f}",
+            "EB_legacy": "新模型無混期值" if v2 else "舊：EB=w·μ+(1−w)·y_train（μ一年、y_train兩年，混期）",
             "PSI": "PSI = EB_annual − μ（excess expected）",
-            "r": "r_map = EB_legacy / length_m；r_hsm = EB_annual / length_m",
+            "r": "r = EB_annual（每處每年期望件數，不除以路長）" if v2 else "r_map = EB_legacy / length_m；r_hsm = EB_annual / length_m",
             "Capture@k": "Capture@k = Σ y_114(前 k% by score) / Σ y_114",
             "CMF": "μ_after = EB_annual·(1−p+p·CMF)（型態適用占比 p）",
             "C_x": "C_x=ΣN_obs/ΣN_pred（設施）；μ_cal=μ·C_x（反事實；上線未乘）",
@@ -911,9 +1028,9 @@ def live_eval_pack() -> dict:
         "k_hsm": 1.0 / max(phi, 1e-9),
         "period_note": (
             "HSM Part C：N_predicted 與 N_observed 須同為訓練期合計（或皆年化）。"
-            "本專案訓練 112–113（Y=2）、答案 114（一年）；真實預測誤差用年化 EB。"
+            f"本專案訓練 {label}（Y={years:.0f}）、答案 114（一年）；真實預測誤差用年化 EB。"
         ),
-        "length_proxy_note": (
+        "length_proxy_note": "排序用每處期望件數，不除以路長，路口 50m 代理長度不影響名次。" if v2 else (
             "路口 length_m=50m 代理（非實測）；r=EB/L 路口間可相對比較，"
             "跨路口／路段混比時解讀需保守。"
         ),
@@ -931,6 +1048,9 @@ def live_eval_pack() -> dict:
             tmp["eb_legacy"] = df["eb"].fillna(0).astype(float)
         if "name" in df.columns:
             tmp["name"] = df["name"].astype(str)
+        for c in ("junction_name", "unit_type"):
+            if c in df.columns:
+                tmp[c] = df[c].astype(str)
         if "segment_id" in df.columns:
             tmp["segment_id"] = df["segment_id"].astype(str)
         if "road_class" in df.columns:
@@ -1051,7 +1171,7 @@ def live_eval_pack() -> dict:
             "score": "r_hsm=EB_annual/L；PSI=EB_annual−μ",
         }
         metrics["screening_note"] = (
-            "對照用 r_hsm＝年化 EB/L；地圖主色仍可能用混期 r（排序幾乎重合）。"
+            "r＝年化 EB（新模型比每處，舊算法專案比每公尺）。"
             "HSM Part B 推 Excess Expected（PSI）；兩者@10% 重疊高則篩選穩定。"
         )
         # 市區適用範圍：PSI vs r 篩選對照（排除高快速；PSI 用年化）
@@ -1367,7 +1487,7 @@ def live_eval_pack() -> dict:
                 ),
             }
             # EB 權重 w 與訓練期 0 件帶：量化模型增量（非純歷史）
-            w_s = 1.0 / (1.0 + (1.0 / max(phi, 1e-9)) * (df["mu_nb"].fillna(0).astype(float) * TRAIN_YEARS))
+            w_s = 1.0 / (1.0 + (1.0 / max(phi, 1e-9)) * (df["mu_nb"].fillna(0).astype(float) * years))
             if "mu_nb" not in df.columns:
                 w_s = pd.Series(0.5, index=df.index)
             mask0 = y_train <= 0
@@ -1556,7 +1676,7 @@ def live_eval_pack() -> dict:
             }
             # 過散 k／φ 誠實稽核＋路型殘差（HSM：Var=μ+kμ²；本專案 k=1/φ）
             mu_a = df["mu_nb"].fillna(0).astype(float) if "mu_nb" in df.columns else eb_hsm * 0
-            n_pred_k = mu_a * TRAIN_YEARS
+            n_pred_k = mu_a * years
             k_store = 1.0 / max(phi, 1e-9)
             mask_k = n_pred_k > 0.1
             k_ct = None
@@ -1578,7 +1698,7 @@ def live_eval_pack() -> dict:
             k_sens = []
             for k0 in k_grid:
                 w_k = 1.0 / (1.0 + float(k0) * n_pred_k)
-                eb_k = (w_k * n_pred_k + (1.0 - w_k) * y_train) / TRAIN_YEARS
+                eb_k = (w_k * n_pred_k + (1.0 - w_k) * y_train) / years
                 r_k = eb_k / L
                 cm_k = _capture_at(r_k, y114, 0.10)
                 k_sens.append(
@@ -1643,7 +1763,7 @@ def live_eval_pack() -> dict:
                 ),
             }
             # 路口 length_m 代理敏感度（預設 50m；非實測影響 r=EB/L 混池排序）
-            if "unit_type" in df.columns:
+            if "unit_type" in df.columns and not v2:
                 ut_s = df["unit_type"].astype(str)
                 L_base = L.astype(float).copy()
                 n10_lp = max(1, int(np.ceil(0.10 * len(df))))
@@ -1761,10 +1881,10 @@ def live_eval_pack() -> dict:
                 }
             # EB 分解／缺值／答案年洩漏誠實：SPF 權重低＝排序近純歷史
             mu_d = df["mu_nb"].fillna(0).astype(float) if "mu_nb" in df.columns else eb_hsm * 0
-            n_pred_d = mu_d * TRAIN_YEARS
+            n_pred_d = mu_d * years
             w_d = 1.0 / (1.0 + (1.0 / max(phi, 1e-9)) * n_pred_d)
-            eb_d = (w_d * n_pred_d + (1.0 - w_d) * y_train) / TRAIN_YEARS
-            spf_part = (w_d * n_pred_d) / TRAIN_YEARS
+            eb_d = (w_d * n_pred_d + (1.0 - w_d) * y_train) / years
+            spf_part = (w_d * n_pred_d) / years
             spf_share = (spf_part / eb_d.replace(0, np.nan)).replace([np.inf, -np.inf], np.nan)
             miss = {
                 c: round(float(df[c].isna().mean()), 4)
@@ -1919,7 +2039,7 @@ def live_eval_pack() -> dict:
                     }
             # 舊混期 EB vs HSM 年化：排序幾乎同、量值不同；答案年熱點漏網
             eb_leg = (
-                df["eb"].fillna(0).astype(float) if "eb" in df.columns else eb_hsm * TRAIN_YEARS
+                df["eb"].fillna(0).astype(float) if "eb" in df.columns else eb_hsm * years
             )
             r_leg = eb_leg / L
             n10_m = max(1, int(np.ceil(0.10 * len(df))))
@@ -2205,7 +2325,7 @@ def live_eval_pack() -> dict:
             # 誠實：本專案未把 C_x 乘回 SPF；地方適配改走 EB 轉移校正（112→113）。
             if "mu_nb" in df.columns:
                 mu_cx = df["mu_nb"].fillna(0).astype(float)
-                n_pred_cx = mu_cx * TRAIN_YEARS
+                n_pred_cx = mu_cx * years
                 y_obs_cx = y_train.astype(float)
                 fac_cx = {}
                 ut_col = (
@@ -2251,9 +2371,9 @@ def live_eval_pack() -> dict:
                 mu_cx = mu_cx.copy()
                 mu_fac = mu_cx.where(~is_int, mu_cx * c_int)
                 mu_fac = mu_fac.where(is_int, mu_cx * c_seg)
-                n_pred_fac = mu_fac * TRAIN_YEARS
+                n_pred_fac = mu_fac * years
                 w_fac = 1.0 / (1.0 + (1.0 / max(phi, 1e-9)) * n_pred_fac)
-                eb_cx = (w_fac * n_pred_fac + (1.0 - w_fac) * y_obs_cx) / TRAIN_YEARS
+                eb_cx = (w_fac * n_pred_fac + (1.0 - w_fac) * y_obs_cx) / years
                 r_cx = eb_cx / L
                 mae_cx = float(np.mean(np.abs(y114.to_numpy(dtype=float) - eb_cx.to_numpy(dtype=float))))
                 mae_raw = float(np.mean(np.abs(y114.to_numpy(dtype=float) - eb_hsm.to_numpy(dtype=float))))
@@ -2554,7 +2674,7 @@ def live_eval_pack() -> dict:
                     )
                     k_v = 1.0 / max(phi, 1e-9)
                     w_leg = 1.0 / (1.0 + k_v * mu_v)
-                    eb_leg_live = w_leg * mu_v + (1.0 - w_leg) * y_train.astype(float)
+                    eb_leg_live = eb_hsm if v2 else w_leg * mu_v + (1.0 - w_leg) * y_train.astype(float)
                     eb_stored_v = (
                         df["eb"].fillna(0).astype(float)
                         if "eb" in df.columns
@@ -2596,7 +2716,7 @@ def live_eval_pack() -> dict:
                         ),
                     }
                     # 當 w 很小／μ 幾乎無空間變異時，EB 排序會塌成純歷史
-                    w_v = 1.0 / (1.0 + k_v * (mu_v * TRAIN_YEARS))
+                    w_v = 1.0 / (1.0 + k_v * (mu_v * years))
                     r_hist_v = y_train.astype(float) / L
                     cap_hist = _capture_at(r_hist_v, y114, 0.10)
                     cap_hsm_v = _capture_at(r_hsm, y114, 0.10)
@@ -2646,7 +2766,7 @@ def live_eval_pack() -> dict:
                     train_eq_112_113_114 = None
                     if y112 is not None and y113 is not None:
                         train_eq_112_113 = bool(
-                            float((yt_v - (y112 + y113)).abs().max()) < 1e-6
+                            float((yt_v - sum(df[c].fillna(0).astype(float) for c in ("y_110", "y_111", "y_112", "y_113") if c in df.columns)).abs().max()) < 1e-6
                         )
                         train_eq_112_113_114 = bool(
                             float((yt_v - (y112 + y113 + y114_v)).abs().max()) < 1e-6
@@ -2826,9 +2946,9 @@ def live_eval_pack() -> dict:
                 psi_v = df["psi"].fillna(0).astype(float) if "psi" in df.columns else None
                 if eb_a is not None and psi_v is not None:
                     psi_spf = eb_a - mu_v
-                    psi_obs = eb_a - (y_v / TRAIN_YEARS)
+                    psi_obs = eb_a - (y_v / years)
                     # 觀測超額（y/Y−EB）與 SPF 超額（EB−μ）符號常相反，但 top10% 排序可能仍接近
-                    obs_excess = (y_v / TRAIN_YEARS) - eb_a
+                    obs_excess = (y_v / years) - eb_a
                     n_all = len(df)
                     k10 = max(1, int(np.ceil(0.10 * n_all)))
                     y114 = (
@@ -2852,7 +2972,7 @@ def live_eval_pack() -> dict:
                     metrics["psi_definition_honesty"] = {
                         "definition": "EB_hsm_annual - mu_nb",
                         "meaning": "相對 SPF 預測的超額（非觀測殘差）",
-                        "not_definition": "y_train/TRAIN_YEARS - EB_hsm_annual",
+                        "not_definition": "y_train/years - EB_hsm_annual",
                         "mae_vs_eb_minus_mu": round(float((psi_v - psi_spf).abs().mean()), 8),
                         "corr_vs_eb_minus_obs": round(
                             float(np.corrcoef(psi_v, psi_obs)[0, 1]), 4
@@ -2952,7 +3072,7 @@ def improve_text(row) -> dict:
     if str(row.get("road_class") or "") == "快速／聯外":
         steps = [
             f"現況：「{place}」屬高快速／聯外；HSM 需獨立 freeway SPF，不宜用市區幹道模型解讀工法",
-            f"訓練／答案年：112／113／114＝{int(row.get('y_112') or 0)}／{int(row.get('y_113') or 0)}／{int(row.get('y_114') or 0)}",
+            f"訓練／答案年：{train_label_of(row)}＝{train_counts_of(row)}；114＝{int(row.get('y_114') or 0)}",
             f"即時驗算：{fx['formulas']['EB']}（僅供對照，不作工法依據）",
             "決策：標註為已知限制；建議另案以高快速／匝道 SPF 或公路總局資料處理",
         ]
@@ -2966,7 +3086,7 @@ def improve_text(row) -> dict:
         }
     if int(row.get("sample_insufficient", 0) or 0) == 1 or "樣本不足" in treat:
         steps = [
-            f"現況：訓練期件數偏少（112／113＝{int(row.get('y_112') or 0)}／{int(row.get('y_113') or 0)}），資料不足以解讀工法",
+            f"現況：訓練期件數偏少（{train_label_of(row)}＝{train_counts_of(row)}），資料不足以解讀工法",
             "勘查：確認視距、號誌時相、機車待轉／左轉動線與路面標線",
             f"即時驗算：{fx['formulas']['EB']}；暫不列施工項",
             "決策：補足觀測或現場確認後再評估是否納入改善清單",
@@ -3078,7 +3198,7 @@ def improve_text(row) -> dict:
     }
 
 
-@lru_cache(maxsize=1)
+@_cached_until_cleared
 def load_bundle() -> dict:
     from web.cities import city_paths
 
@@ -3121,11 +3241,18 @@ def load_bundle() -> dict:
     use_filled = ((card_nm == "") | (card_nm == "（未知名路段）")) & (filled_nm != "")
     df.loc[use_filled, "name"] = filled_nm[use_filled]
     df = df.drop(columns=["name_filled"], errors="ignore")
+    # risk／features 來自不同版本時會有對不到路網的單元：排除並標示，不要讓空值弄壞整頁
+    orphan = df["lat"].isna()
+    n_orphan = int(orphan.sum())
+    if n_orphan:
+        df = df[~orphan].reset_index(drop=True)
 
     feat_path = feat_dir / "segment_features.parquet"
     if feat_path.exists():
         full = pd.read_parquet(feat_path)
         extra_cols = [
+            "y_110",
+            "y_111",
             "y_112",
             "y_113",
             "y_114",
@@ -3184,6 +3311,12 @@ def load_bundle() -> dict:
     if (risk_dir / "sensitivity.json").exists():
         sensitivity = json.loads((risk_dir / "sensitivity.json").read_text(encoding="utf-8"))
 
+    # 件數＜5 不解讀原因／工法（舊版縣市 pack 曾用＜3，讀取時統一成公開揭露的門檻）
+    if {"y_train", "recommend"} <= set(df.columns):
+        few = df["y_train"].fillna(0).astype(float) < 5
+        df["sample_insufficient"] = few.astype(int)
+        df.loc[few, "recommend"] = False
+
     # HSM Ch12 市區幹道 SPF ≠ Ch18 freeway／ramp；快速／聯外不作市區工法推薦
     if "road_class" in df.columns and "recommend" in df.columns:
         fw_mask = df["road_class"].astype(str) == "快速／聯外"
@@ -3221,6 +3354,7 @@ def load_bundle() -> dict:
 
     return {
         "df": df,
+        "n_orphan": n_orphan,
         "capture": capture,
         "missed": missed,
         "budgets": budgets,
@@ -3233,6 +3367,7 @@ def load_bundle() -> dict:
 def clear_bundle_cache() -> None:
     load_bundle.cache_clear()
     transfer_cal_ab.cache_clear()
+    live_eval_pack.cache_clear()
 
 
 _PALETTE_112 = ("#edf8e9", "#bae4b3", "#74c476", "#31a354", "#006d2c")
@@ -3241,11 +3376,27 @@ _PALETTE_114 = ("#f7f4f9", "#c994c7", "#df65b0", "#dd1c77", "#980043")
 _PALETTE_MODEL = ("#fdd0a2", "#fd8d3c", "#f16913", "#d94801", "#7f2704")
 
 
+# 上色時同一欄會被上千個點重複使用，只記住最近一欄的 (欄, 分位數)
+_last_breaks: tuple[pd.Series, tuple[float, ...] | None] | None = None
+
+
+def _color_breaks(q: pd.Series) -> tuple[float, ...] | None:
+    """整欄的 50/75/90/95 分位數；整欄都是 0 時回傳 None。"""
+    global _last_breaks
+    last = _last_breaks
+    if last is not None and last[0] is q:
+        return last[1]
+    qs = None if float(q.max()) <= 0 else tuple(float(q.quantile(b)) for b in (0.50, 0.75, 0.90, 0.95))
+    _last_breaks = (q, qs)
+    return qs
+
+
 def _quantile_color(val: float, q: pd.Series, palette: tuple[str, ...]) -> str:
-    if val <= 0 or q is None or len(q) == 0 or float(q.max()) <= 0:
+    if val <= 0 or q is None or len(q) == 0:
         return "#cccccc"
-    breaks = [0.50, 0.75, 0.90, 0.95]
-    qs = [float(q.quantile(b)) for b in breaks]
+    qs = _color_breaks(q)
+    if qs is None:
+        return "#cccccc"
     if val >= qs[3]:
         return palette[4]
     if val >= qs[2]:
@@ -3308,6 +3459,9 @@ def row_to_public(row: pd.Series) -> dict:
         "y_113": int(row.get("y_113") or 0),
         # 版面①公開卡不帶答案年 y_114（回測請用版面② API）
         "y_train": int(row.get("y_train") or 0),
+        "train_label": train_label_of(row),
+        "train_counts": train_counts_of(row),
+        "rank_unit": "每處" if is_v2(row) else "單位長度",
         "eb": eb_map,
         "eb_hsm_annual": eb_hsm,
         "eb_transfer_cal": fx.get("eb_transfer_cal"),
@@ -3316,7 +3470,7 @@ def row_to_public(row: pd.Series) -> dict:
         "mu_nb": mu_nb,
         "psi": psi,
         "mu_after": fx["mu_after"],
-        "pct_above_city": row.get("pct_above_city"),
+        "pct_above_city": round(_f(row.get("pct_above_city")), 1),
         "pct_pedestrian": float(row.get("pct_pedestrian") or 0),
         "pct_motorcycle": float(row.get("pct_motorcycle") or 0),
         "pct_night": float(row.get("pct_night") or 0),
@@ -3347,7 +3501,7 @@ def row_to_public(row: pd.Series) -> dict:
         "cmf_disclaimer": str(row.get("cmf_disclaimer") or ""),
         "popup_html": (
             f"<b>{place_label(row)}</b><br>"
-            f"訓練期 112／113：{int(row.get('y_112') or 0)}／{int(row.get('y_113') or 0)}<br>"
+            f"訓練期 {train_label_of(row)}：{train_counts_of(row)}<br>"
             f"EB年化={eb_hsm:.4f}｜PSI={psi:.4f}｜r_hsm={fx['r_hsm']:.6f}<br>"
             f"原因：{format_reasons(reasons, row)}<br>"
             f"建議方案：{imp.get('short') or '—'}"
@@ -3465,10 +3619,19 @@ def map_points(
     else:
         q = df[value_col].fillna(0).astype(float) if value_col in df.columns else df["r"].fillna(0)
     vmax = max(float(q.quantile(0.95)), 1e-6)
+    is_year = str(layer).startswith(("112", "113", "114"))
+    formula_note = (
+        "真實件數圖層（非模型排序）"
+        if is_year
+        else "地圖色階／排序：每處每年期望件數 EB｜預算Δ：EB·p·(1−CMF)"
+        if is_v2(df)
+        else "地圖色階／排序：legacy EB、r＝EB/L｜預算Δ：HSM 年化 EB·p·(1−CMF)"
+    )
     pts = []
+    # 地圖列表精簡：少算公式／少傳 improve／少折線點，前端 popup 自行組
     for _, row in show.iterrows():
         val = float(row.get(value_col) or 0)
-        coords = line_latlon(row["wkt"]) if isinstance(row.get("wkt"), str) else []
+        coords = line_latlon(row["wkt"], max_pts=12) if isinstance(row.get("wkt"), str) else []
         ut = str(row.get("unit_type") or "")
         sid = row["segment_id"]
         in_model = bool(row.get("in_model_top10"))
@@ -3476,18 +3639,19 @@ def map_points(
         col = risk_color(val, q, missed_id, sid, layer, row)
         eb_hsm = float(row.get("eb_hsm_annual") or 0)
         r_hsm = float(row.get("r_hsm") or 0)
-        if (not eb_hsm or not r_hsm) and not str(layer).startswith(("112", "113", "114")):
-            try:
-                fx = row_formulas(row)
-                eb_hsm = float(fx.get("eb_hsm_annual") or eb_hsm)
-                r_hsm = float(fx.get("r_hsm") or r_hsm)
-            except Exception:
-                pass
         rank_hsm = int(row.get("rank_model_hsm") or 0) or None
+        name = place_label(row)
+        reasons = format_reasons(row.get("reasons"))
+        # 地圖列表只用欄位短字，避免 improve_text→row_formulas 拖慢整圖
+        treat = str(row.get("treatment") or "")
+        improve_short = (
+            str(row.get("treatment_short") or "").strip()
+            or (treat.split("｜")[0].strip() if treat else "")
+        )
         pts.append(
             {
                 "segment_id": sid,
-                "name": place_label(row),
+                "name": name,
                 "lat": float(row["lat"]),
                 "lon": float(row["lon"]),
                 "value": val,
@@ -3500,6 +3664,7 @@ def map_points(
                 "in_hot_top10": in_hot,
                 "rank_model_hsm": rank_hsm,
                 "color": col,
+                "train_counts": train_counts_of(row),
                 "y_112": int(row.get("y_112") or 0),
                 "y_113": int(row.get("y_113") or 0),
                 "y_114": int(row.get("y_114") or 0),
@@ -3507,30 +3672,8 @@ def map_points(
                 "r_hsm": r_hsm,
                 "eb": float(row.get("eb") or 0),
                 "eb_hsm_annual": eb_hsm,
-                "reasons_text": format_reasons(row.get("reasons")),
-                "improve_short": improve_text(row).get("short") or "",
-                "improve": improve_text(row),
-                "formula_note": (
-                    "地圖色階／排序：legacy EB、r＝EB/L｜預算Δ：HSM 年化 EB·p·(1−CMF)"
-                    if not str(layer).startswith(("112", "113", "114"))
-                    else "真實件數圖層（非模型排序）"
-                ),
-                "popup_html": (
-                    f"<b>{place_label(row)}</b><br>"
-                    + (
-                        f"114 真實：{int(row.get('y_114') or 0)} 件<br>"
-                        f"訓練期 112／113：{int(row.get('y_112') or 0)}／{int(row.get('y_113') or 0)}<br>"
-                        if str(layer).startswith("114")
-                        else (
-                            f"訓練期 112／113：{int(row.get('y_112') or 0)}／{int(row.get('y_113') or 0)}<br>"
-                            f"legacy EB：{float(row.get('eb') or 0):.2f}｜r：{float(row.get('r') or 0):.4f}<br>"
-                            f"HSM 年化 EB：{eb_hsm:.2f}｜r_hsm：{r_hsm:.4f}<br>"
-                            + (f"年化排名 #{rank_hsm}<br>" if rank_hsm else "")
-                        )
-                    )
-                    + f"原因：{format_reasons(row.get('reasons'))}<br>"
-                    + f"建議方案：{improve_text(row).get('short') or '—'}"
-                ),
+                "reasons_text": reasons,
+                "improve_short": improve_short,
             }
         )
     meta = {
@@ -3539,14 +3682,16 @@ def map_points(
         "sum_y113": int(df["y_113"].fillna(0).sum()) if "y_113" in df.columns else None,
         "sum_y114": int(df["y_114"].fillna(0).sum()) if "y_114" in df.columns else None,
         "value_col": value_col,
-        "sort_mode": "r_hsm" if value_col == "r_hsm" else ("legacy_r" if value_col == "r" else value_col),
+        "sort_mode": "r_hsm" if value_col == "r_hsm" or (is_v2(df) and value_col == "r") else ("legacy_r" if value_col == "r" else value_col),
         "formula_note": (
             "本層色階＝r_hsm（HSM 年化）；預算 Δ 同一套年化。"
-            if value_col == "r_hsm"
+            if value_col == "r_hsm" and not is_v2(df)
+            else formula_note
+            if is_v2(df)
             else (
                 "地圖色階用 legacy EB／r；預算打包用 HSM 年化 Δ＝EB·p·(1−CMF)。兩套並存非矛盾。"
                 if value_col == "r"
-                else None
+                else formula_note
             )
         ),
     }
@@ -3584,7 +3729,7 @@ def _pack_budget(df: pd.DataFrame, budget: int, *, sort_col: str) -> tuple[list[
     if "delta_severity_hsm" in pool.columns:
         pool["delta_severity"] = pool["delta_severity_hsm"].fillna(0).astype(float)
     elif "delta_severity" in pool.columns:
-        pool["delta_severity"] = pool["delta_severity"].fillna(0).astype(float) / TRAIN_YEARS
+        pool["delta_severity"] = pool["delta_severity"].fillna(0).astype(float) / train_years_of(pool)
     pool = pool[pool["delta"].astype(float) > 0]
     if pool.empty:
         return [], 0.0, 0.0, set(), []
@@ -3604,7 +3749,7 @@ def _pack_budget(df: pd.DataFrame, budget: int, *, sort_col: str) -> tuple[list[
     total_sev = 0.0
     used: set = set()
     rank = 0
-    for _, r in pool.iterrows():
+    for r in pool.to_dict("records"):  # 比 iterrows 快很多，大縣市才不會卡住
         sid = r["segment_id"]
         if sid in used:
             continue
@@ -3615,7 +3760,7 @@ def _pack_budget(df: pd.DataFrame, budget: int, *, sort_col: str) -> tuple[list[
         reasons = format_reasons(r.get("reasons"))
         r_val = float(r.get("r") or 0)
         psi_val = float(r.get("psi") or 0)
-        if "psi" not in r.index or pd.isna(r.get("psi")):
+        if pd.isna(r.get("psi")):
             psi_val = float(r.get("eb") or 0) - float(r.get("mu_nb") or 0)
         treat = str(r.get("treatment_short") or r.get("treatment") or "")
         if spent + cost > budget:
@@ -3635,7 +3780,7 @@ def _pack_budget(df: pd.DataFrame, budget: int, *, sort_col: str) -> tuple[list[
                     "why_deferred": (
                         f"暫緩：本預算剩餘 {remain} 萬，不足以支付此案成本 {cost} 萬；"
                         f"效益／成本比約 {bpc:.4f}（預期少 {delta:.2f} 件），"
-                        f"已優先納入更高 Δ／成本的據點。單位風險 r={r_val:.4f}｜PSI={psi_val:.2f}。"
+                        f"已優先納入更高 Δ／成本的據點。風險 r={r_val:.4f}｜PSI={psi_val:.2f}。"
                         f"主因：{reasons}。建議下一期預算或調高額度後再辦。"
                     ),
                 }
@@ -3645,7 +3790,7 @@ def _pack_budget(df: pd.DataFrame, budget: int, *, sort_col: str) -> tuple[list[
         why = (
             f"優先納入（第 {rank} 順位）：效益／成本比約 {bpc:.4f}（預期少 {delta:.2f} 件／成本 {cost} 萬"
             f"，約每萬元少 {bpc:.4f} 件），在可推薦案中屬高報酬。"
-            f"單位風險 r={r_val:.4f}｜超額 PSI={psi_val:.2f}｜訓練期 {int(r.get('y_train') or 0)} 件。"
+            f"風險 r={r_val:.4f}｜超額 PSI={psi_val:.2f}｜訓練期 {int(r.get('y_train') or 0)} 件。"
             f"對應主因「{reasons}」，採「{treat or '對應工法'}」可對準型態；"
             f"納入後累計已用 {spent + cost}/{budget} 萬。"
         )
@@ -3723,7 +3868,7 @@ def build_budget(tier: int) -> dict:
                 why = (
                     f"暫緩：成本 {cost} 萬，本預算剩餘 {remain} 萬不足；"
                     f"效益／成本比約 {bpc:.4f}（預期少 {delta:.2f} 件）低於或晚於已納入案。"
-                    f"單位風險 r={r_val:.4f}｜PSI={psi_val:.2f}。主因：{reasons}。"
+                    f"風險 r={r_val:.4f}｜PSI={psi_val:.2f}。主因：{reasons}。"
                 )
             else:
                 why = (
@@ -3777,7 +3922,7 @@ def build_budget(tier: int) -> dict:
 
 
 def missed_public() -> dict:
-    """漏網主案例（西勢路）完整說明，給側欄／詳情用。"""
+    """漏網主案例完整說明，給側欄／詳情用。"""
     b = load_bundle()
     m = b["missed"]
     sid = m.get("segment_id")
@@ -3790,6 +3935,7 @@ def missed_public() -> dict:
         sid_c = c.get("segment_id")
         y112 = int(c.get("y_112") or 0)
         y113 = int(c.get("y_113") or 0)
+        rr = None
         if sid_c and sid_c in set(df["segment_id"]):
             rr = df[df["segment_id"] == sid_c].iloc[0]
             y112 = int(rr.get("y_112") or y112)
@@ -3797,10 +3943,10 @@ def missed_public() -> dict:
         cases.append(
             {
                 "segment_id": sid_c,
-                "place": place_label(c),
+                "place": place_label(c if rr is None else rr),
                 "y_112": y112,
                 "y_113": y113,
-                "y_train": y112 + y113,
+                "y_train": int(rr.get("y_train") or 0) if rr is not None else y112 + y113,
                 "eb": round(float(c.get("eb") or 0), 2),
                 "pct_motorcycle": round(float(c.get("pct_motorcycle") or 0) * 100, 1),
                 "pct_no_signal": round(float(c.get("pct_no_signal") or 0) * 100, 1),
@@ -3808,6 +3954,7 @@ def missed_public() -> dict:
                 "rank_hot": c.get("rank_hot"),
             }
         )
+    place = (card or {}).get("name") or place_label(m)
     common = m.get("common_features") or {}
     y_train = int((card or {}).get("y_train") or 0) or (
         int((card or {}).get("y_112") or 0) + int((card or {}).get("y_113") or m.get("y_113") or 0)
@@ -3816,15 +3963,15 @@ def missed_public() -> dict:
         story = str(m["story"])
     else:
         story = (
-            f"「{place_label(m)}」是漏網主案例：113 熱點未進前 10%，模型有納入；"
-            f"訓練期 112–113 合計約 {y_train} 件"
-            f"（112：{int((card or {}).get('y_112') or 0)}／113：{int((card or {}).get('y_113') or m.get('y_113') or 0)}）。"
+            f"「{place}」是漏網主案例：113 熱點未進前 10%，模型有納入；"
+            f"訓練期 {train_label_of(df)} 合計約 {y_train} 件"
+            f"（逐年 {(card or {}).get('train_counts') or '—'}）。"
             f"型態偏機車相關約 {float(m.get('pct_motorcycle') or 0):.0%}。"
             f"答案年回測請看版面②。"
         )
     return {
         "segment_id": sid,
-        "place": place_label(m),
+        "place": place,
         "name": m.get("name"),
         "unit_type": m.get("unit_type"),
         "y_112": int((card or {}).get("y_112") or 0),
@@ -3839,7 +3986,9 @@ def missed_public() -> dict:
         "near_school": int(m.get("near_school") or 0),
         "mode": m.get("mode"),
         "n": m.get("n"),
-        "rule": "本頁只用 112–113 排序與解讀；答案年回測見版面②。",
+        "train_label": train_label_of(df),
+        "train_counts": (card or {}).get("train_counts"),
+        "rule": f"本頁只用 {train_label_of(df)} 排序與解讀；答案年回測見版面②。",
         "story": story,
         "cases": cases,
         "common_features": common,
@@ -4042,10 +4191,12 @@ def apply_cmf_after(df: pd.DataFrame, selected: set[str]) -> pd.DataFrame:
             + f"；EB {eb:.2f}→{mu2:.2f}（約少 {eb - mu2:.2f} 件）"
         )
 
+    # 假車流示意固定用「每公尺」風險；新模型的 r 是每處件數，不能直接代入
+    r_before = out["eb"].astype(float) / out["length_m"].clip(lower=1)
     out["r_after"] = out["eb_after"] / out["length_m"].clip(lower=1)
-    out["q_before"] = fake_flow(out.assign(r=out["r"]))
+    out["q_before"] = fake_flow(out.assign(r=r_before))
     out["q_after"] = fake_flow(out.assign(r=out["r_after"]))
-    out["cong_before"] = fake_congestion(out.assign(r=out["r"]), out["q_before"])
+    out["cong_before"] = fake_congestion(out.assign(r=r_before), out["q_before"])
     cong_a = out["cong_before"].astype(float).copy()
     q_a = out["q_after"].astype(float).copy()
 
@@ -4092,13 +4243,14 @@ def apply_cmf_after(df: pd.DataFrame, selected: set[str]) -> pd.DataFrame:
         if len(ch):
             clat = ch["lat"].to_numpy(dtype=float)
             clon = ch["lon"].to_numpy(dtype=float)
-            for i, row in out.loc[~out["changed"].astype(bool)].iterrows():
-                if pd.isna(row.get("lat")) or pd.isna(row.get("lon")):
-                    continue
-                d2 = (clat - float(row["lat"])) ** 2 + (clon - float(row["lon"])) ** 2
-                if len(d2) and float(np.min(d2)) < (0.012**2):  # ~1.3 km
-                    cong_a.at[i] = float(cong_a.at[i]) * 0.80
-                    q_a.at[i] = float(q_a.at[i]) * 0.88
+            lat = out["lat"].to_numpy(dtype=float)
+            lon = out["lon"].to_numpy(dtype=float)
+            near = np.zeros(len(out), dtype=bool)
+            for la, lo in zip(clat, clon):  # 座標缺值時比較結果為 False，自然略過
+                near |= (la - lat) ** 2 + (lo - lon) ** 2 < (0.012**2)  # ~1.3 km
+            near &= ~out["changed"].to_numpy(dtype=bool)
+            cong_a = cong_a.where(~near, cong_a * 0.80)
+            q_a = q_a.where(~near, q_a * 0.88)
 
     out["q_after"] = q_a.clip(lower=0)
     out["cong_after"] = cong_a.clip(0, 1)

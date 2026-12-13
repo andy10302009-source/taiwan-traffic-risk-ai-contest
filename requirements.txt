@@ -22,3 +22,5 @@ seaborn>=0.13
 openpyxl>=3.1
 ultralytics>=8.2
 opencv-python-headless>=4.9
+yt-dlp>=2024.8
+imageio-ffmpeg>=0.5

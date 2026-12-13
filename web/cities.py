@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from web import visitor
+
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "cities" / "registry.json"
 ACTIVE_CITY_FILE = ROOT / "user_projects" / "_active_city.json"
@@ -32,21 +34,38 @@ def _load_registry() -> dict:
     return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
 
 
-def _persist_active(city_id: str) -> None:
+def _persist_active(city_id: str, district: str | None = None) -> None:
     ACTIVE_CITY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload: dict = {"city_id": city_id}
+    dist = (district or "").strip()
+    if dist:
+        payload["district"] = dist
     ACTIVE_CITY_FILE.write_text(
-        json.dumps({"city_id": city_id}, ensure_ascii=False, indent=2),
+        json.dumps(payload, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
 
-def _restore_active() -> str | None:
+def _restore_active_payload() -> dict:
+    mine = visitor.selection()
+    if mine and mine.get("city_id"):
+        return mine
     if ACTIVE_CITY_FILE.exists():
         try:
-            return json.loads(ACTIVE_CITY_FILE.read_text(encoding="utf-8")).get("city_id")
+            data = json.loads(ACTIVE_CITY_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
         except Exception:
-            return None
-    return None
+            return {}
+    return {}
+
+
+def _restore_active() -> str | None:
+    return _restore_active_payload().get("city_id")
+
+
+def _restore_district() -> str | None:
+    dist = str(_restore_active_payload().get("district") or "").strip()
+    return dist or None
 
 
 def list_cities() -> dict:
@@ -85,9 +104,12 @@ def get_active_city() -> dict:
     global _ACTIVE_CITY_ID
     reg = _load_registry()
     default_id = reg.get("default_city") or "tainan"
-    if _ACTIVE_CITY_ID is None:
-        _ACTIVE_CITY_ID = _restore_active() or default_id
-    cid = _ACTIVE_CITY_ID or default_id
+    if visitor.state() is not None:
+        cid = _restore_active() or default_id
+    else:
+        if _ACTIVE_CITY_ID is None:
+            _ACTIVE_CITY_ID = _restore_active() or default_id
+        cid = _ACTIVE_CITY_ID or default_id
     city = get_city_by_id(cid) or get_city_by_id(default_id) or (reg.get("cities") or [{}])[0]
 
     # 作用中專案若就緒且縣市一致：覆寫中心／範圍／行政區標籤
@@ -127,6 +149,19 @@ def get_active_city() -> dict:
     except Exception:
         pass
 
+    # 無專案時：用使用者選的行政區；臺南預設永康區
+    saved_district = _restore_district() or ""
+    if not overlay.get("district"):
+        if saved_district:
+            overlay["district"] = saved_district
+        elif str(city.get("id") or "") == "tainan":
+            overlay["district"] = "永康區"
+        if overlay.get("district") and not overlay.get("focus_label"):
+            if str(city.get("id") or "") == "tainan" and overlay["district"] == "永康區":
+                overlay["focus_label"] = "永康區（預設）"
+            else:
+                overlay["focus_label"] = f"{city.get('label')}／{overlay['district']}"
+
     return {
         "id": city.get("id"),
         "label": city.get("label"),
@@ -142,7 +177,9 @@ def get_active_city() -> dict:
     }
 
 
-def set_active_city(city_id: str, *, allow_unready: bool = False) -> dict:
+def set_active_city(
+    city_id: str, *, allow_unready: bool = False, district: str | None = None
+) -> dict:
     """切換目前分析縣市（硬限制一次一市）。未就緒預設拒絕（除非 allow_unready 僅供 UI 記住選項）。"""
     global _ACTIVE_CITY_ID
     city = get_city_by_id(city_id)
@@ -150,8 +187,13 @@ def set_active_city(city_id: str, *, allow_unready: bool = False) -> dict:
         raise ValueError(f"未知縣市：{city_id}")
     if not city.get("ready") and not allow_unready:
         raise ValueError(city.get("note") or f"{city.get('label')} 資料包尚未匯入，請先計算或匯入。")
-    _ACTIVE_CITY_ID = city_id
-    _persist_active(city_id)
+    # 沒指定行政區＝全市；不可沿用上一個縣市的行政區（會變成「臺中市／永康區」）
+    dist = district or ""
+    if city_id == "tainan" and not str(dist).strip():
+        dist = "永康區"
+    if not visitor.update(city_id=city_id, district=str(dist).strip()):
+        _ACTIVE_CITY_ID = city_id
+        _persist_active(city_id, dist or None)
     return get_active_city()
 
 

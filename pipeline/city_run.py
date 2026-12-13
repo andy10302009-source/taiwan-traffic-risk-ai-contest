@@ -1,4 +1,4 @@
-"""輕量縣市計算：匯入事故或篩選既有 clean 案件 → 叢集單元 → NB/EB → 專案 pack。
+"""縣市計算：行政區用新模型（pipeline/city_v2.py）；匯入資料或整個縣市用舊算法 → 專案 pack。
 
 不寫入原永康 risk/features；輸出到 user_projects/{id}/pack。
 """
@@ -16,6 +16,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+from pipeline.cmf_rules import REASON_COLS, city_excess_reasons, pick_treatment  # noqa: E402
 
 ProgressCb = Callable[[float, str, str], None]
 
@@ -78,6 +80,7 @@ RAW_USECOLS = [
     "事故位置大類別名稱",
     "號誌-號誌種類名稱",
     "道路障礙-視距名稱",
+    "速限-第1當事者",
     "當事者區分-類別-大類別名稱-車種",
     "肇因研判子類別名稱-主要",
     "事故類型及型態大類別名稱",
@@ -184,7 +187,11 @@ def _load_raw_cases(
     if not parts:
         return pd.DataFrame()
     cb(26, "dedup", "去重合案…")
-    raw = pd.concat(parts, ignore_index=True)
+    return _clean_raw(pd.concat(parts, ignore_index=True), district)
+
+
+def _clean_raw(raw: pd.DataFrame, district: str = "") -> pd.DataFrame:
+    """同一案件只留一筆，並把原始欄位轉成旗標。"""
     raw["lon"] = pd.to_numeric(raw.get("經度"), errors="coerce")
     raw["lat"] = pd.to_numeric(raw.get("緯度"), errors="coerce")
     raw["lon5"] = raw["lon"].round(5)
@@ -244,6 +251,7 @@ def _load_raw_cases(
     raw["is_night"] = (light.str.contains("夜|昏暗", na=False, regex=True)).astype(int)
     raw["is_rain"] = weather.str.contains("雨", na=False).astype(int)
     raw["poor_sight"] = (~sight.str.contains("良好", na=False)).astype(int)
+    raw["速限"] = pd.to_numeric(raw.get("速限-第1當事者", pd.Series(np.nan, index=raw.index)), errors="coerce")
     raw["coord_ok"] = raw["lon"].notna() & raw["lat"].notna()
     return raw[
         [
@@ -266,6 +274,7 @@ def _load_raw_cases(
             "is_night",
             "is_rain",
             "poor_sight",
+            "速限",
             "coord_ok",
         ]
     ]
@@ -450,6 +459,12 @@ def _osm_snap_units(
     return out
 
 
+def _median_speed(g: pd.DataFrame) -> float:
+    """事故紀錄的速限中位數；沒有資料回 0（不會建議速限檢討）。"""
+    v = pd.to_numeric(g["速限"], errors="coerce").median() if "速限" in g.columns else np.nan
+    return float(v) if pd.notna(v) else 0.0
+
+
 def _year_counts(g: pd.DataFrame, years: list[str]) -> dict[str, int]:
     out = {}
     for y in years:
@@ -457,45 +472,8 @@ def _year_counts(g: pd.DataFrame, years: list[str]) -> dict[str, int]:
     return out
 
 
-def run_city_pipeline(
-    project_id: str,
-    *,
-    city_id: str,
-    train_years: list[str] | None = None,
-    predict_year: str = "115",
-    district: str | None = None,
-    progress: ProgressCb | None = None,
-) -> dict:
-    from web.projects import (
-        _proj_dir,
-        pack_ready,
-        read_manifest,
-        write_manifest,
-        write_progress,
-    )
-
-    cb = progress or _noop
-    # 預設不含 114：回測／Capture 常用 y_114 當答案年，避免訓練洩漏
-    train_years = [str(y) for y in (train_years or ["112", "113"])]
-    predict_year = str(predict_year or "115")
-    # 若使用者把答案年（114）勾進訓練，仍保留年欄，但 y_train／EB 改用不含 114 的年分，並標記誠實旗標
-    label_years_for_holdout = {"114"}
-    train_years_fit = [y for y in train_years if y not in label_years_for_holdout or predict_year == y]
-    if not train_years_fit:
-        train_years_fit = ["112", "113"]
-    train_leak_holdout = [y for y in train_years if y in label_years_for_holdout and y != predict_year]
-    district = (district or "").strip()
-    city_label = _city_label(city_id)
-    out_root = _proj_dir(project_id) / "pack"
-    risk_dir = out_root / "risk"
-    feat_dir = out_root / "features"
-    risk_dir.mkdir(parents=True, exist_ok=True)
-    feat_dir.mkdir(parents=True, exist_ok=True)
-
-    def tick(p: float, step: str, msg: str) -> None:
-        write_progress(project_id, p, step, msg)
-        cb(p, step, msg)
-
+def _legacy_features(project_id, city_id, city_label, district, train_years, train_years_fit, predict_year, tick):
+    """舊算法：只含出過事故的地點、全區固定事故率＋EB、依每公尺排序。"""
     tick(5, "load", "載入事故資料…")
     cases = _load_imported_accidents(project_id)
     source = "import"
@@ -550,7 +528,6 @@ def run_city_pipeline(
         tick(35, "cluster", f"OSM 失敗改網格：{str(e)[:80]}")
         cases = _cluster_units(cases)
         snap_method = "grid_cluster"
-    all_years = sorted(set(train_years) | {predict_year, "112", "113", "114", "115"})
 
     rows = []
     for sid, g in cases.groupby("segment_id"):
@@ -632,7 +609,7 @@ def run_city_pipeline(
                 "ix_density_per_km": pct_ix,
                 "oneway": 0,
                 "lanes": 2,
-                "speed_median": 50.0,
+                "speed_median": _median_speed(g),
                 "road_class": "一般市區",
                 "severity_train": float(g["severity_S"].sum()) if "severity_S" in g.columns else float(y_train),
                 "severity_114": float(g.loc[g["roc_year"].astype(str) == "114", "severity_S"].sum())
@@ -664,8 +641,72 @@ def run_city_pipeline(
     feat["eb"] = eb
     feat["r"] = r
     feat["psi"] = eb - mu
-    feat["sample_insufficient"] = (feat["y_train"] < 3).astype(int)
+    feat["sample_insufficient"] = (feat["y_train"] < 5).astype(int)  # 與主作品一致：件數＜5 不解讀
     feat["is_intersection_unit"] = (feat["unit_type"] == "intersection").astype(int)
+    return feat, phi, source, snap_method, len(cases)
+
+
+def run_city_pipeline(
+    project_id: str,
+    *,
+    city_id: str,
+    train_years: list[str] | None = None,
+    predict_year: str = "115",
+    district: str | None = None,
+    progress: ProgressCb | None = None,
+) -> dict:
+    from web.projects import (
+        _proj_dir,
+        pack_ready,
+        read_manifest,
+        write_manifest,
+        write_progress,
+    )
+
+    cb = progress or _noop
+    # 預設不含 114：回測／Capture 常用 y_114 當答案年，避免訓練洩漏
+    train_years = [str(y) for y in (train_years or ["112", "113"])]
+    predict_year = str(predict_year or "115")
+    # 若使用者把答案年（114）勾進訓練，仍保留年欄，但 y_train／EB 改用不含 114 的年分，並標記誠實旗標
+    label_years_for_holdout = {"114"}
+    train_years_fit = [y for y in train_years if y not in label_years_for_holdout or predict_year == y]
+    if not train_years_fit:
+        train_years_fit = ["112", "113"]
+    train_leak_holdout = [y for y in train_years if y in label_years_for_holdout and y != predict_year]
+    district = (district or "").strip()
+    city_label = _city_label(city_id)
+    out_root = _proj_dir(project_id) / "pack"
+    risk_dir = out_root / "risk"
+    feat_dir = out_root / "features"
+    risk_dir.mkdir(parents=True, exist_ok=True)
+    feat_dir.mkdir(parents=True, exist_ok=True)
+
+    def tick(p: float, step: str, msg: str) -> None:
+        write_progress(project_id, p, step, msg)
+        cb(p, step, msg)
+
+    # 指定行政區且未匯入自有事故 → 新模型；匯入資料只有部分年份、整個縣市路網過大 → 沿用舊算法
+    v2, fallback = None, ""
+    if _load_imported_accidents(project_id).empty and district:
+        try:
+            from pipeline import city_v2
+
+            tick(5, "load", "載入 110–114 年事故資料…")
+            v2 = city_v2.compute(city_id, city_label, district, tick)
+        except Exception as e:
+            fallback = f"新模型無法計算（{str(e)[:120]}），改用舊算法"
+            tick(5, "load", fallback)
+    else:
+        fallback = "整個縣市計算，使用舊算法" if not district else "使用匯入的事故資料，使用舊算法"
+    if v2:
+        train_years = train_years_fit = list(city_v2.TRAIN)
+        train_leak_holdout, predict_year = [], city_v2.LABEL
+        feat, phi, n_cases = v2["feat"], v2["phi"], v2["n_cases"]
+        source, snap_method = "repo_5y", "osm_full_network"
+    else:
+        feat, phi, source, snap_method, n_cases = _legacy_features(
+            project_id, city_id, city_label, district, train_years, train_years_fit, predict_year, tick
+        )
 
     # Capture vs predict_year if labels exist
     label_col = f"y_{predict_year}"
@@ -721,166 +762,25 @@ def run_city_pipeline(
         ),
     }
 
+    if v2:
+        capture = city_v2.capture_of(feat, phi)
+
     tick(85, "rank", "排序／CMF／預算卡片…")
     feat = feat.sort_values("r", ascending=False).reset_index(drop=True)
     n = len(feat)
     k10 = max(1, int(math.ceil(0.1 * n)))
     top10 = set(feat.nlargest(k10, "r")["segment_id"])
     hot10 = set(feat.nlargest(k10, "y_113" if "y_113" in feat.columns else "y_train")["segment_id"])
+    if v2:  # 同分一律算熱點有入選，漏網才不會高估
+        hot10 = set(feat.loc[feat["y_113"].rank(ascending=False, method="min") <= k10, "segment_id"])
     feat["in_model_top10"] = feat["segment_id"].isin(top10)
     feat["in_hot_top10"] = feat["segment_id"].isin(hot10)
     feat["pct_above_city"] = ((feat["r"] / max(float(feat["r"].mean()), 1e-9)) - 1.0) * 100.0
 
-    def _crash_form_clause(row) -> str:
-        ss = float(row.get("pct_sideswipe") or 0)
-        re_ = float(row.get("pct_rear_end") or 0)
-        ang = float(row.get("pct_angle") or 0)
-        oth = float(row.get("pct_other_crash") or 0)
-        parts = [("擦撞", ss), ("追撞", re_), ("交叉／側撞", ang), ("其他", oth)]
-        parts = [(n, p) for n, p in parts if p >= 0.05]
-        if not parts:
-            return ""
-        top_n, top_p = max(parts, key=lambda x: x[1])
-        detail = "、".join(f"{n}約 {int(round(p * 100))}%" for n, p in sorted(parts, key=lambda x: -x[1])[:3])
-        return f"{top_n}較多（{detail}）"
-
-    def _reasons(row):
-        items = []
-        mapping = [
-            ("機車相關", "pct_motorcycle"),
-            ("行人相關", "pct_pedestrian"),
-            ("夜間", "pct_night"),
-            ("無號誌", "pct_no_signal"),
-            ("路口衝突", "pct_intersection"),
-            ("視距", "pct_poor_sight"),
-        ]
-        form = _crash_form_clause(row)
-        attached = False
-        for lab, col in mapping:
-            pct = int(100 * float(row.get(col) or 0))
-            if pct >= 15:
-                item = {"label": lab, "pct": pct}
-                if form and not attached and lab in {"機車相關", "路口衝突"}:
-                    item["form"] = form
-                    attached = True
-                items.append(item)
-        if form and not any(x.get("form") for x in items):
-            top = max(
-                [
-                    ("擦撞", float(row.get("pct_sideswipe") or 0)),
-                    ("追撞", float(row.get("pct_rear_end") or 0)),
-                    ("交叉／側撞", float(row.get("pct_angle") or 0)),
-                    ("其他", float(row.get("pct_other_crash") or 0)),
-                ],
-                key=lambda x: x[1],
-            )
-            items.append({"label": f"碰撞型態・{top[0]}較多", "pct": int(round(top[1] * 100)), "form": form})
-        return items[:5] or [{"label": "綜合風險", "pct": 50}]
-
-    def _reasons_text(xs):
-        bits = []
-        for x in xs or []:
-            if not isinstance(x, dict):
-                bits.append(str(x))
-                continue
-            base = f"{x.get('label', '')}（約 {x.get('pct', '')}%"
-            if x.get("form"):
-                base += f"，{x['form']}"
-            base += "）"
-            bits.append(base)
-        return "；".join(bits)
-
-    feat["reasons"] = feat.apply(_reasons, axis=1)
-    feat["reasons_text"] = feat["reasons"].map(_reasons_text)
-
-    # CMF（對齊 notebooks/05_cmf_budget.py 簡化版）— ①預算／②車流必要
-    CMF = {
-        "ped": {"cmf": 0.63, "cost": 20, "cost_level": "低", "label": "行人停讓線／行人時相", "col": "pct_pedestrian"},
-        "signal": {"cmf": 0.78, "cost": 300, "cost_level": "高", "label": "新設號誌（紅綠燈）／停讓", "col": "pct_intersection"},
-        "light": {"cmf": 0.72, "cost": 80, "cost_level": "中", "label": "夜間照明補強", "col": "pct_night"},
-        "speed": {"cmf": 0.85, "cost": 20, "cost_level": "低", "label": "速限檢討＋減速標線／設施", "col": "pct_car"},
-        "sight": {"cmf": 0.80, "cost": 20, "cost_level": "低", "label": "路口視距淨空", "col": "pct_poor_sight"},
-        "moto": {"cmf": 0.75, "cost": 80, "cost_level": "中", "label": "機車待轉區／左轉動線", "col": "pct_motorcycle"},
-    }
-    PRIORITY = {"signal": 6, "ped": 5, "moto": 4, "light": 3, "sight": 2, "speed": 1}
-
-    def _pick_treatment(row) -> dict:
-        y = int(row["y_train"])
-        place = str(row.get("name") or row.get("segment_id") or "")
-        if y < 3 or int(row.get("sample_insufficient") or 0) == 1:
-            return {
-                "treatment": "樣本不足／先勘查",
-                "treatment_short": "樣本不足／先勘查",
-                "action_plan": f"「{place}」訓練期件數偏少，建議先現場勘查。",
-                "cmf": None,
-                "cost": 0,
-                "cost_level": "—",
-                "p": 0.0,
-                "delta": 0.0,
-                "delta_severity": 0.0,
-                "mu_after": float(row["eb"]),
-                "recommend": False,
-            }
-        cands = []
-        p_ns = float(row.get("pct_no_signal") or 0)
-        p_ix = float(row.get("pct_intersection") or 0)
-        if p_ns > 0.35 and (p_ix > 0.2 or str(row.get("unit_type")) == "intersection"):
-            cands.append(("signal", max(p_ns, p_ix)))
-        for key, meta in CMF.items():
-            if key == "signal":
-                continue
-            pv = float(row.get(meta["col"]) or 0)
-            thr = 0.2 if key != "sight" else 0.12
-            if key == "speed" and float(row.get("speed_median") or 0) < 50:
-                continue
-            if pv > thr:
-                cands.append((key, pv))
-        if not cands:
-            return {
-                "treatment": "條件不符既有工法｜先勘查",
-                "treatment_short": "先勘查",
-                "action_plan": f"「{place}」風險偏高但型態不符既有工法套件，建議現場勘查。",
-                "cmf": None,
-                "cost": 0,
-                "cost_level": "—",
-                "p": 0.0,
-                "delta": 0.0,
-                "delta_severity": 0.0,
-                "mu_after": float(row["eb"]),
-                "recommend": False,
-            }
-        scored = []
-        for key, p in cands:
-            meta = CMF[key]
-            p = min(max(float(p), 0.0), 1.0)
-            mu = float(row["eb"])
-            mu2 = mu * (1 - p + p * meta["cmf"])
-            delta = mu - mu2
-            ytr = max(float(row["y_train"]), 1)
-            sev_per = float(row.get("severity_train", ytr)) / ytr
-            bpc = delta / meta["cost"]
-            scored.append(
-                {
-                    "treatment": f"{meta['label']}｜於「{place}」優先檢討。",
-                    "treatment_short": meta["label"],
-                    "action_plan": f"於「{place}」採「{meta['label']}」（型態占比約 {p:.0%}）。",
-                    "cmf": meta["cmf"],
-                    "cost": meta["cost"],
-                    "cost_level": meta["cost_level"],
-                    "p": p,
-                    "delta": delta,
-                    "delta_severity": delta * sev_per,
-                    "mu_after": mu2,
-                    "recommend": True,
-                    "rank": PRIORITY.get(key, 0) * 10 + bpc * 1000 + delta,
-                }
-            )
-        scored.sort(key=lambda x: -x["rank"])
-        best = scored[0]
-        best.pop("rank", None)
-        return best
-
-    treats = feat.apply(_pick_treatment, axis=1)
+    # 原因與工法：與內建永康同一套規則（pipeline/cmf_rules.py）
+    base = {c: float(feat[c].mean()) for c in REASON_COLS}
+    feat["reasons"] = feat.apply(lambda row: city_excess_reasons(row, base), axis=1)
+    treats = feat.apply(pick_treatment, axis=1)
     for col in ("treatment", "treatment_short", "action_plan", "cmf", "cost", "cost_level", "p", "delta", "delta_severity", "mu_after", "recommend"):
         feat[col] = treats.map(lambda d, c=col: d.get(c))
     feat["improve"] = feat.apply(
@@ -949,10 +849,15 @@ def run_city_pipeline(
         ),
     }
 
+    if v2:
+        missed = city_v2.missed_of(feat)
+
     # write artifacts
     tick(92, "write", "寫入專案 pack（含 CMF／預算）…")
     segs = feat[["segment_id", "name", "unit_type", "wkt", "length_m", "lat", "lon"]].copy()
     segs["unit_id"] = segs["segment_id"]
+    if v2:
+        segs["name"] = feat["osm_name"]  # 原始路名，顯示名由載入端組出路口交界名
     segs.to_parquet(feat_dir / "segments.parquet", index=False)
 
     feat_cols = [
@@ -988,6 +893,8 @@ def run_city_pipeline(
         "length_m",
         "near_school",
     ]
+    if v2:
+        feat_cols = [*(f"y_{y}" for y in ("110", "111")), *(c for c in feat_cols if c != "y_115")]
     feat[feat_cols].to_parquet(feat_dir / "segment_features.parquet", index=False)
 
     card_cols = [
@@ -1008,7 +915,6 @@ def run_city_pipeline(
         "recommend",
         "pct_above_city",
         "reasons",
-        "reasons_text",
         "pct_sideswipe",
         "pct_rear_end",
         "pct_angle",
@@ -1064,7 +970,9 @@ def run_city_pipeline(
         "predict_year": predict_year,
         "source": source,
         "snap_method": snap_method,
-        "n_cases": int(len(cases)),
+        "model_version": "v2" if v2 else "v1",
+        "fallback_reason": fallback,
+        "n_cases": int(n_cases),
         "n_units": int(n),
         "n_recommend": int(feat["recommend"].fillna(False).astype(bool).sum()),
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -1080,8 +988,8 @@ def run_city_pipeline(
                 "n_units": int(n),
                 "n_intersections": n_ix,
                 "n_segments": int(n - n_ix),
-                "snap_rate": 1.0 if snap_method == "osm_intersection" else 0.0,
-                "note": "OSM 交叉口優先吸附；失敗才用網格。",
+                "snap_rate": v2["snap_rate"] if v2 else (1.0 if snap_method == "osm_intersection" else 0.0),
+                "note": "完整路網；路口 25m、路段 30m 內吸附。" if v2 else "OSM 交叉口優先吸附；失敗才用網格。",
             },
             ensure_ascii=False,
             indent=2,
@@ -1112,7 +1020,8 @@ def run_city_pipeline(
             "center": center,
             "bounds": bounds,
             "focus_label": (f"{city_label}／{district}（專案計算）" if district else f"{city_label}（專案計算）"),
-            "note": f"完成：{n} 單元｜來源 {source}",
+            "note": f"完成：{n} 單元｜來源 {source}" + (f"｜{fallback}" if fallback else "｜新模型 110–113"),
+            "model_version": "v2" if v2 else "v1",
         }
     )
     write_manifest(project_id, man)

@@ -21,11 +21,11 @@
 
 ### 作品本體（先前已齊）
 
-- 資料管線：去重 → OSM 吸附（~87.4%）→ 特徵防洩漏 → NB＋EB／Capture → CMF 預算  
+- 資料管線：去重 → OSM 吸附（~87.7%）→ 特徵防洩漏 → 跨區基準＋EB／Capture → CMF 預算  
 - 三版面網頁：①事故與建設 `/` ②回測 `/traffic` ③影像 `/vision`  
 - 證據檔：`risk/capture.json`、`missed_case.json`、品質／吸附報告、來源表  
 - 離線地圖：`submit/demo_map.html`  
-- Capture@10%：模型約 55.0%／熱點 53.2%／隨機 ~10%
+- Capture@10%：模型約 49.0%／熱點 46.8%／隨機 ~10%
 
 ---
 

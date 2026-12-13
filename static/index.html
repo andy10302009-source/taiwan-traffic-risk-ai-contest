@@ -1,22 +1,31 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>① 事故與建設分析｜台灣交通路口風險與改善排序系統</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="/static/css/style.css?v=tourbtn1" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <!-- 外網 subpath：先定 APP_BASE／base，絕對 /static 會打到網域根導致地圖消失 -->
+  <script>
+  (function () {
+    var m = (location.pathname || "").match(/^(\/III_Demo\/Andy\/traffic)(?=\/|$)/);
+    window.APP_BASE = m ? m[1] : "";
+    document.write('<base href="' + (window.APP_BASE ? window.APP_BASE + "/" : "/") + '">');
+  })();
+  </script>
+  <link rel="stylesheet" href="static/vendor/leaflet.css?v=subpathFix1" />
+  <link rel="stylesheet" href="static/css/style.css?v=subpathFix1" />
+  <script src="static/js/base.js?v=subpathFix1"></script>
+  <script src="static/vendor/leaflet.js?v=subpathFix1"></script>
+  <script src="static/vendor/leaflet-heat.js?v=subpathFix1"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar">
       <div class="page-nav">
         <div class="nav-label">主版面</div>
-        <a class="active" href="/">① 事故與建設分析（主）</a>
-        <a href="/traffic">② 車流模擬與回測（延伸）</a>
-        <a href="/vision">③ 影像風險與通報（延伸）</a>
+        <a class="active" href="./">① 事故與建設分析（主）</a>
+        <a href="traffic">② 車流模擬與回測（延伸）</a>
+        <a href="vision">③ 影像風險與通報（延伸）</a>
       </div>
 
       <hr class="sep" />
@@ -24,25 +33,31 @@
       <section class="side-section" id="sideControls">
         <h2>地圖控制</h2>
         <!-- 縣市／專案由 agent.js 插入 cityBlock -->
+        <div class="demo-city-row">
+          <button class="btn secondary" id="btnDemoYongkang" type="button" title="內建資料">示範① 永康</button>
+          <button class="btn secondary" id="btnDemoTaipei" type="button" title="預載專案">示範② 臺北中山</button>
+        </div>
+        <p class="muted" style="margin:0.25rem 0 0.55rem;font-size:0.78rem">第二示範區證明可換縣市／專案；切換後會重載資料。</p>
 
         <label class="field">地圖圖層
           <select id="layer">
             <option value="112 年件數（真實）">112 年件數（真實）</option>
             <option value="113 年件數（真實）">113 年件數（真實）</option>
-            <option value="模型預期風險" selected>模型預期風險（legacy r）</option>
+            <option value="模型預期風險" selected>模型預期風險</option>
             <option value="年化風險 r_hsm">年化風險 r_hsm（HSM）</option>
           </select>
         </label>
 
         <label class="field">預算檔位（萬）
           <div class="budget-range">
-            <input type="range" id="budget" min="100" max="10000" step="50" value="1000" />
+            <input type="range" id="budget" min="100" max="10000" step="50" value="5000" />
             <div class="budget-range-meta">
               <span>100</span>
-              <strong id="budgetLabel">1,000 萬</strong>
+              <strong id="budgetLabel">5,000 萬</strong>
               <span>1億</span>
             </div>
           </div>
+          <div class="budget-sense" id="budgetSense">敏感性：載入中…</div>
           <button class="btn secondary" id="btnDemoBudget" type="button" style="margin-top:0.45rem">示範 5,000 萬（地圖高亮）</button>
         </label>
 
@@ -83,29 +98,34 @@
           <details>
             <summary>① 主算法</summary>
             <div class="muted algo-md">
-              <p><b>主模型：NB／Poisson ＋ EB（兩套並存，用途不同）</b></p>
-              <p><b>地圖色階／點選排序</b>用混期儲存的 legacy EB 與 <code>r＝EB/L</code>。<b>預算打包的少件 Δ、Capture 年化指標</b>用 HSM 多期年化 EB／PSI／r_hsm。不是兩套互打，是「看圖」與「算帳」分開。</p>
+              <p data-agent="nb"><b>主模型：跨區環境基準 ＋ EB</b></p>
+              <p>先用<b>其他 21 個行政區</b>的路網與周邊事故，學出「這種路口平常大概幾件」；再用這個地點<b>自己的歷年件數</b>修正。地圖、預算與回測都用同一個結果。</p>
+              <p class="muted">內建永康與各行政區專案都用這個做法。只有「匯入自己的事故」或「整個縣市一起算」仍用舊版（112–113、依路長排序）。</p>
               <ol>
                 <li><b>去重</b>：同一天同時段同類別、經緯度到小數五位相同 → 視為同一筆，避免重複灌水。</li>
                 <li><b>吸附</b>：事故點先貼最近路口（25m），其餘貼路段（30m），才能按單元計件與建模。</li>
-                <li><b>防洩漏</b>：特徵與排序只用 112–113；114 只做回測（版面②），不進訓練。</li>
-                <li data-agent="eb"><b>legacy EB（地圖）</b>：<code>EB = w·μ + (1−w)·y_train</code>；權重 <code>w = 1/(1+μ/φ)</code>。<br>
-                  μ＝模型預測件數；y_train＝112+113；φ＝離散參數。</li>
-                <li data-agent="eb"><b>HSM 年化 EB（預算／回測）</b>：多期加權後除以年數 Y，得到每年期望件數；地圖可切「年化風險 r_hsm」對照。</li>
+                <li><b>防洩漏</b>：特徵與排序只用 <span data-train-label>110–113</span>；114 只做回測（版面②），不進訓練。</li>
+                <li data-agent="eb"><b>EB</b>：<code>EB = [w·μ·Y + (1−w)·y_train] ÷ Y</code>；權重 <code>w = 1/(1+μ·Y/φ)</code>。<br>
+                  μ＝環境基準（每年件數）；y_train＝訓練期合計；Y＝訓練年數；φ＝離散參數。</li>
+                <li data-agent="eb"><b>為什麼要加權</b>：一年只有幾件的地點，單看件數容易被運氣影響；資料越少越相信基準，資料越多越相信自己的紀錄。</li>
                 <li data-agent="psi"><b>PSI</b>：<code>PSI = EB_annual − μ</code>＝超額期望（改善潛力）。</li>
-                <li data-agent="r"><b>r / r_hsm</b>：<code>EB / L</code>＝單位路長風險（無全市 AADT 時用路長 L）。</li>
+                <li data-agent="r"><b>風險 r</b>：每處每年期望件數（不除以路長）。沒有車流量，所以不是「每輛車的風險」。</li>
                 <li data-agent="capture"><b>Capture@k</b>：依風險排前 k% 的單元，能涵蓋答案年多少事故件數（愈高愈會抓熱點）。</li>
                 <li data-agent="cmf"><b>CMF／預算 Δ</b>：<code>Δ ≈ EB_annual·p·(1−CMF)</code>；p＝工法適用占比。只協助排序，不是施工保證。</li>
               </ol>
             </div>
           </details>
-          <details>
-            <summary>做法／限制</summary>
-            <ul class="muted algo-md">
-              <li>無全市 AADT → 分母改用路長 L（路口 length 固定 50m 代理）</li>
-              <li>CMF 未經臺南前後校正 → 僅排序參考</li>
-              <li>訓練期件數＜5 → 不解讀工法</li>
-              <li>YOLO／假車流＝延伸 demo，非主模型</li>
+          <details open id="honestyCard">
+            <summary>決策原型限制</summary>
+            <div class="honesty-card" style="margin-top:0.45rem">
+              <ul>
+                <li><b>無全市 AADT</b> → 只能比地點的期望件數，不是每輛車的風險</li>
+                <li><b>CMF 未做臺南校正</b> → 只協助排序，非施工保證</li>
+                <li><b>訓練期件數＜5</b> → 不解讀工法</li>
+                <li>影像／假車流＝延伸 demo，<b>非主模型</b></li>
+              </ul>
+            </div>
+            <ul class="muted algo-md" style="margin-top:0.45rem">
               <li>高快速／聯外需獨立 SPF（混池 Capture 偏弱）</li>
             </ul>
           </details>
@@ -116,7 +136,7 @@
           <details>
             <summary>對照算法</summary>
             <div class="muted algo-md">
-              <p><b>LightGBM Poisson</b>：用梯度提升估件數，和主模型比 Capture＠10／20／30% 與 MAE／RMSE。</p>
+              <p>與「113 年熱點」「四年歷史件數」「純環境基準」「隨機」比 Capture＠10／20／30%。方案以 113 年挑選、114 年只驗證一次。</p>
               <p>用途是「有沒有更會抓事故」的對照，不是主排序依據；不以 R² 當主指標（計數資料較看誤差與涵蓋率）。</p>
             </div>
           </details>
@@ -126,7 +146,7 @@
           </details>
           <div id="sideMeta" class="stack"></div>
           <div id="missedBox" class="stack"></div>
-          <button class="btn secondary" id="btnMissed" type="button">定位漏網：西勢路</button>
+          <button class="btn secondary" id="btnMissed" type="button">定位漏網案例</button>
           <button class="btn secondary" id="btnCache" type="button">清除快取並重載</button>
         </div>
       </div>
@@ -135,7 +155,7 @@
     <main class="main">
       <div>
         <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
-        <p class="st-caption" id="brandSub">台南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+        <p class="st-caption" id="brandSub">臺南市永康區｜特徵年：110–113（①不含答案年）｜①主作品 跨區基準＋EB｜回測見②</p>
       </div>
 
       <div>
@@ -177,12 +197,14 @@
 
         <section class="panel">
           <h3 class="st-subheader">預算改善清單</h3>
-          <p class="muted" id="budgetMeta">依 112–113 模型排序（答案年未參與）</p>
+          <p class="muted" id="budgetMeta">依 <span data-train-label>110–113</span> 模型排序（答案年未參與）</p>
           <p style="margin:0.5rem 0;display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center">
-            <a class="btn secondary" id="btnCsv" href="/api/budgets/1000/csv" style="display:inline-block;width:auto;text-decoration:none">匯出改善清單 CSV</a>
-                        <button class="btn secondary" id="btnDemoBudget2" type="button" style="width:auto">示範 5,000 萬</button>
+            <a class="btn secondary" id="btnCsv" href="api/budgets/5000/csv" style="display:inline-block;width:auto;text-decoration:none">匯出改善清單 CSV</a>
+            <button class="btn secondary" id="btnPrintSurvey" type="button" style="width:auto">列印勘查清單</button>
+            <button class="btn secondary" id="btnDemoBudget2" type="button" style="width:auto">示範 5,000 萬</button>
           </p>
-          <div class="table-wrap">
+          <div id="surveyPrintSheet" class="survey-print-sheet" hidden></div>
+          <div class="table-wrap" id="budgetTableWrap">
             <table class="data" id="budgetTable">
               <thead>
                 <tr>
@@ -225,8 +247,30 @@
           <div class="detail-body muted" id="yearCompareCard" style="margin-top:0.75rem">點左圖或右圖任一地點，兩側會同步顯示同一路段資訊。</div>
         </details>
 
+        <details class="panel" id="rankCompareWrap">
+          <summary><b>前後對照｜113 熱點 vs 模型排序</b></summary>
+          <p class="muted" style="margin:0.4rem 0">左＝只跟去年熱點；右＝模型風險排序。紅點＝漏網主案例（訓練期不熱、模型卻排得前面）。點任一側會同步。</p>
+          <div class="duo">
+            <div class="map-card">
+              <div class="map-label">
+                <strong><span class="chip">113</span> 只跟熱點</strong>
+                <span id="sumHot113">—</span>
+              </div>
+              <div id="mapHot113" class="map-box sm"></div>
+            </div>
+            <div class="map-card">
+              <div class="map-label">
+                <strong><span class="chip magenta">模型</span> 風險排序</strong>
+                <span id="sumModelRank">—</span>
+              </div>
+              <div id="mapModelRank" class="map-box sm"></div>
+            </div>
+          </div>
+          <div class="detail-body muted" id="rankCompareCard" style="margin-top:0.75rem">載入對照圖後，可點地點看兩邊排名差。</div>
+        </details>
+
         <details class="panel">
-          <summary><b>漏網主案例｜西勢路</b></summary>
+          <summary><b>漏網主案例</b></summary>
           <div id="missedMain" class="detail-body muted" style="margin-top:0.5rem">載入中…</div>
           <div class="table-wrap" style="margin-top:0.75rem">
             <table class="data" id="missedCases">
@@ -267,14 +311,13 @@
           </div>
         </section>
       </div>
+      <p class="footer-note">預測僅 <span data-train-label>110–113</span>｜主作品 跨區基準＋EB</p>
     </main>
   </div>
 
-  <p class="footer-note">預測僅 112–113｜畫面節奏對齊 Streamlit｜主作品 NB＋EB</p>
-
-  <script src="/static/js/api.js?v=map-boost1"></script>
-  <script src="/static/js/map.js?v=map-boost1"></script>
-  <script src="/static/js/p1.js?v=demo5k"></script>
-  <script src="/static/js/agent.js?v=tour123"></script>
+  <script src="static/js/api.js?v=retry1"></script>
+  <script src="static/js/map.js?v=tileRetry1"></script>
+  <script src="static/js/p1.js?v=subpathFix1"></script>
+  <script src="static/js/agent.js?v=subpathFix1"></script>
 </body>
 </html>

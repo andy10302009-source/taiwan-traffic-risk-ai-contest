@@ -366,6 +366,126 @@
     if (chip) chip.textContent = `衝突事件 ${rows.length}`;
   }
 
+  const CLS_COLOR = {
+    person: "#2eb82e",
+    bicycle: "#b8b828",
+    car: "#2850dc",
+    motorcycle: "#e69628",
+    bus: "#c83cb4",
+    truck: "#28588c",
+  };
+  const CONFLICT_COLOR = "#dc2424";
+
+  function clsColor(name, conflict) {
+    if (conflict) return CONFLICT_COLOR;
+    return CLS_COLOR[name] || CLS_COLOR.car;
+  }
+
+  function smoothCenters(pts) {
+    if (!pts || pts.length < 3) return pts || [];
+    const out = [[pts[0][0], pts[0][1]]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      out.push([
+        (pts[i - 1][0] + 2 * pts[i][0] + pts[i + 1][0]) / 4,
+        (pts[i - 1][1] + 2 * pts[i][1] + pts[i + 1][1]) / 4,
+      ]);
+    }
+    out.push([pts[pts.length - 1][0], pts[pts.length - 1][1]]);
+    return out;
+  }
+
+  function drawSmoothTrail(ctx, pts) {
+    const s = smoothCenters(pts);
+    if (s.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(s[0][0], s[0][1]);
+    if (s.length === 2) {
+      ctx.lineTo(s[1][0], s[1][1]);
+    } else {
+      for (let i = 1; i < s.length - 1; i++) {
+        const mx = (s[i][0] + s[i + 1][0]) / 2;
+        const my = (s[i][1] + s[i + 1][1]) / 2;
+        ctx.quadraticCurveTo(s[i][0], s[i][1], mx, my);
+      }
+      const last = s[s.length - 1];
+      ctx.lineTo(last[0], last[1]);
+    }
+    ctx.stroke();
+  }
+
+  function drawPixelGrid(ctx, grid, w, h) {
+    if (!grid || !grid.cols || !grid.rows) return;
+    const roadTop = Number(grid.road_top || h * 0.28);
+    const cols = grid.cols;
+    const rows = grid.rows;
+    const cellW = w / cols;
+    const cellH = (h - roadTop) / rows;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "rgba(40,180,255,0.05)";
+    ctx.fillRect(0, roadTop, w, h - roadTop);
+    for (let c = 0; c <= cols; c++) {
+      const x = c * cellW;
+      ctx.beginPath();
+      ctx.moveTo(x, roadTop);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= rows; r++) {
+      const y = roadTop + r * cellH;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // 有車的格：淡藍＋平均速度
+    (grid.cells || []).forEach((cell) => {
+      if (!cell.n) return;
+      const x0 = cell.x0;
+      const y0 = cell.y0;
+      const cw = (cell.x1 - cell.x0);
+      const ch = (cell.y1 - cell.y0);
+      ctx.fillStyle = "rgba(0,180,255,0.12)";
+      ctx.fillRect(x0, y0, cw, ch);
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "11px monospace";
+      const label = `${cell.id} n${cell.n} ${Math.round(cell.mean_speed_px_s || 0)}px/s`;
+      ctx.fillText(label, x0 + 4, y0 + 14);
+    });
+    ctx.fillStyle = "rgba(255,220,80,0.9)";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("馬路像素格對標（非 km/h）", 10, roadTop - 8);
+    ctx.restore();
+  }
+
+  function paintSpeedPanel(data) {
+    const box = document.getElementById("liveSpeedPanel");
+    if (!box) return;
+    const rows = data?.speeds || [];
+    const note = data?.speed_note || "像素速度｜非 km/h";
+    const dt = data?.dt_sec != null ? `Δt ${data.dt_sec}s` : "";
+    if (!rows.length) {
+      box.innerHTML = `<p class="muted">${note}</p><p class="muted">尚無車輛速度</p>`;
+      return;
+    }
+    const body = rows
+      .map(
+        (r) => `<tr>
+          <td>#${r.track_id}${r.conflict ? " 衝突" : ""}</td>
+          <td>${r.cls_zh || "—"}</td>
+          <td><b>${Number(r.speed_px_s || 0).toFixed(0)}</b></td>
+          <td>${r.grid_cell || "—"}</td>
+        </tr>`
+      )
+      .join("");
+    box.innerHTML = `<p class="muted" style="margin:0 0 0.35rem">${note}${dt ? "｜" + dt : ""}</p>
+      <table class="data" style="width:100%;font-size:0.85rem">
+        <thead><tr><th>車</th><th>類別</th><th>px/s</th><th>格</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>`;
+  }
+
   function drawLiveOverlay(data) {
     const canvas = document.getElementById("liveCanvas");
     const video = document.getElementById("liveVideo");
@@ -378,32 +498,47 @@
     }
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // 若 RTSP／無 video 畫面，可只畫座標（黑底）
+    drawPixelGrid(ctx, data?.pixel_grid, canvas.width, canvas.height);
     const trails = data?.trails || {};
     const trailCls = data?.trail_cls || {};
     Object.keys(trails).forEach((tid) => {
       const pts = trails[tid] || [];
       if (pts.length < 2) return;
+      const last = pts[pts.length - 1];
+      const lx = last[0];
+      const ly = last[1];
+      if (lx < -4 || ly < -4 || lx > canvas.width + 4 || ly > canvas.height + 4) return;
       const conf = (data.conflict_ids || []).includes(Number(tid));
-      ctx.strokeStyle = conf ? "#ff1744" : TRAIL_COLORS[Number(tid) % TRAIL_COLORS.length];
-      ctx.lineWidth = conf ? 3.5 : 2;
+      const clsName = trailCls[tid] || trailCls[String(tid)] || "car";
+      ctx.strokeStyle = clsColor(clsName, conf);
+      ctx.lineWidth = conf ? 3 : 2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      drawSmoothTrail(ctx, pts);
+      ctx.fillStyle = ctx.strokeStyle;
       ctx.beginPath();
-      pts.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p[0], p[1]);
-        else ctx.lineTo(p[0], p[1]);
-      });
-      ctx.stroke();
+      ctx.arc(lx, ly, conf ? 5 : 4, 0, Math.PI * 2);
+      ctx.fill();
     });
     (data?.boxes || []).forEach((b) => {
-      const [x1, y1, x2, y2] = b.xyxy || [0, 0, 0, 0];
+      const x1 = Math.round(b.xyxy[0]);
+      const y1 = Math.round(b.xyxy[1]);
+      const x2 = Math.round(b.xyxy[2]);
+      const y2 = Math.round(b.xyxy[3]);
       const conf = !!b.conflict;
-      ctx.strokeStyle = conf ? "#ff1744" : TRAIL_COLORS[(b.track_id || 0) % TRAIL_COLORS.length];
+      ctx.strokeStyle = clsColor(b.cls, conf);
       ctx.lineWidth = conf ? 3 : 2;
       ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-      const lab = `${conf ? "衝突車 " : ""}#${b.track_id || "?"} ${b.cls_zh || b.cls || ""}`;
-      ctx.font = "14px sans-serif";
+      const sp = Number(b.speed_smooth_px_s ?? b.speed_px_s ?? 0);
+      const cell = b.grid_cell ? ` ${b.grid_cell}` : "";
+      const lab = `${conf ? "衝突 " : ""}#${b.track_id || "?"} ${b.cls_zh || b.cls || ""} ${Math.round(sp)}px/s${cell}`;
+      ctx.font = "13px sans-serif";
+      const ty = Math.max(14, y1 - 4);
+      const tw = Math.min(canvas.width - x1 - 4, ctx.measureText(lab).width + 8);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(x1, ty - 12, tw, 16);
       ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillText(lab, x1, Math.max(14, y1 - 4));
+      ctx.fillText(lab, x1 + 3, ty);
     });
     if (data?.hud) {
       ctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -418,6 +553,7 @@
     if (!data || !data.ok) return;
     drawLiveOverlay(data);
     paintConflictLog(data.conflict_log || []);
+    paintSpeedPanel(data);
     if (data.cause || data.best) {
       paintSharedAnalysis(
         {
@@ -692,6 +828,10 @@
     if (btnStart) btnStart.disabled = false;
     if (btnStop) btnStop.disabled = true;
     liveStatus("已停止即時分析");
+    const sp = document.getElementById("liveSpeedPanel");
+    if (sp) {
+      sp.innerHTML = `<p class="muted">已停止。再按開始即可重算像素速度與馬路格。</p>`;
+    }
   }
 
   function analysisHtml(data, best) {
@@ -714,8 +854,10 @@
       .map((f) => `<li>${f}</li>`)
       .join("");
     const trajMetrics =
-      traj.n_vehicle_trails != null
-        ? `<p style="margin:0.35rem 0 0"><b>軌跡指標</b>：車輛軌跡 ${traj.n_vehicle_trails ?? 0}
+      traj.n_vehicle_trails != null || traj.n_active_trails != null
+        ? `<p style="margin:0.35rem 0 0"><b>軌跡指標</b>：車輛軌跡 ${traj.n_vehicle_trails ?? traj.n_active_trails ?? 0}
+          ${traj.n_active_trails != null ? `｜在場 ${traj.n_active_trails}` : ""}
+          ${traj.n_exited_trails != null ? `｜已離場刪線 ${traj.n_exited_trails}` : ""}
           ｜交會 ${traj.n_path_crossings ?? 0}
           ｜接近 ${traj.n_approaches ?? 0}
           ｜轉向 ${traj.n_turning ?? 0}
@@ -729,6 +871,11 @@
             (traj.conflict_vehicles || []).length
               ? `｜<b style="color:#c62828">衝突車 ${(traj.conflict_vehicles || []).join("、")}</b>`
               : ""
+          }
+          ${
+            traj.trail_policy
+              ? `<br/><span class="muted">${traj.trail_policy}</span>`
+              : ""
           }</p>`
         : "";
     return `
@@ -738,6 +885,15 @@
         ${cause.cause_text || "—"} ${tags ? `<span style="margin-left:0.25rem">${tags}</span>` : ""}${narrative}
         ${trajMetrics}
         <span class="muted">${best?.report || best?.advice || ""}</span>
+        ${
+          (data?.speeds || []).length
+            ? `<p style="margin:0.45rem 0 0"><b>像素速度</b>（${data.speed_unit || "px/s"}｜非 km/h）：${(data.speeds || [])
+                .slice(0, 8)
+                .map((s) => `#${s.track_id} ${s.cls_zh || ""} ${Math.round(s.speed_px_s || 0)}｜${s.grid_cell || "—"}`)
+                .join("；")}</p>
+               <span class="muted">${data.speed_note || "同格／同列才可比相對快慢"}</span>`
+            : ""
+        }
       </div>
       <div class="info-box" style="margin:0">
         <b>二、建設問題（軌跡推導＋對讀①）</b><br/>
@@ -862,7 +1018,7 @@
       if (baBox) {
         baBox.innerHTML = data?.before_after
           ? beforeAfterHtml(data.before_after)
-          : `<p class="muted">尚無事故前／後對比（請稍候或重整）。</p>`;
+          : `<p class="muted">尚無事故前／後對比（本地片分析中或失敗時會留空；可切回「播放本地模擬影片」再試）。</p>`;
       }
       const still = document.getElementById("localAnnStill");
       if (still && best?.image) {
@@ -1594,6 +1750,7 @@
     });
 
     setYt("中");
+    setMode("yt");
     syncLocalSevere();
     await loadAlerts();
     refreshSourceReport("yt").catch((e) => console.warn("init source-report", e));
@@ -1632,6 +1789,11 @@
 
   init().catch((e) => {
     console.error(e);
-    alert("影像頁載入失敗，請確認 FastAPI :8000");
+    const host = location.hostname || "";
+    const localHint =
+      host === "127.0.0.1" || host === "localhost"
+        ? "請確認本機已啟動：uvicorn web.server:app --host 127.0.0.1 --port 8000"
+        : "若開外網頁：請關 FortiClient VPN 後硬重新整理；或改開本機 http://127.0.0.1:8000/vision";
+    alert(`影像頁載入失敗（${e && e.message ? e.message : e}）。\n${localHint}`);
   });
 })();

@@ -1,6 +1,7 @@
 """全台各縣市各選一行政區跑 city_run（預測／模擬 pack）。
 
 跳過：內建永康（tainan 不另建）；已有台北中山專案則跳過 taipei。
+--refresh：原地重算既有專案。
 """
 from __future__ import annotations
 
@@ -111,8 +112,8 @@ def run_one(city_id: str, district: str, *, skip_existing: bool = True) -> dict:
         name,
         type_="city_run",
         city_id=city_id,
-        train_years=["112", "113", "114"],
-        predict_year="115",
+        train_years=["110", "111", "112", "113"],
+        predict_year="114",
         district=district,
     )
     pid = man["id"]
@@ -123,17 +124,10 @@ def run_one(city_id: str, district: str, *, skip_existing: bool = True) -> dict:
         out = run_city_pipeline(
             pid,
             city_id=city_id,
-            train_years=["112", "113", "114"],
-            predict_year="115",
+            train_years=["110", "111", "112", "113"],
+            predict_year="114",
             district=district,
         )
-        # 補 CMF（保險；新 city_run 已含）
-        try:
-            from pipeline.enrich_pack_cmf import enrich_project
-
-            enrich_project(pid)
-        except Exception:
-            pass
         return {
             "ok": True,
             "skipped": False,
@@ -163,8 +157,33 @@ def run_one(city_id: str, district: str, *, skip_existing: bool = True) -> dict:
         }
 
 
+def refresh_all() -> int:
+    """原地重算所有已就緒的縣市專案（專案編號不變）。"""
+    from pipeline.city_run import run_city_pipeline
+    from web.projects import list_projects, read_manifest
+
+    bad = 0
+    for p in sorted(list_projects()["projects"], key=lambda x: x["id"]):
+        if p.get("type") != "city_run" or not p.get("pack_ready"):
+            continue
+        m, t0 = read_manifest(p["id"]), time.time()
+        try:
+            out = run_city_pipeline(p["id"], city_id=m["city_id"], train_years=m.get("train_years"), district=m.get("district"))
+            v, c = out["versions"], out["capture"]
+            print(f"{m['city_id']} {m.get('district')} {v['model_version']} n={out['n_units']} 件數={v['n_cases']} "
+                  f"模型={c['Capture_model_10pct']:.3f} 熱點={c['Capture_hotspot113_10pct']:.3f} "
+                  f"{time.time() - t0:.0f}s {v['fallback_reason']}", flush=True)
+            bad += v["model_version"] != "v2"
+        except Exception:
+            bad += 1
+            traceback.print_exc()
+    return bad
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = argv or sys.argv[1:]
+    if "--refresh" in argv:
+        return refresh_all()
     only = None
     if argv and argv[0] not in {"--force"}:
         only = argv[0]

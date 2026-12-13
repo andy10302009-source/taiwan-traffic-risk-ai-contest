@@ -4,8 +4,8 @@
   "numpy": "2.5.5",
   "random_state": 42,
   "n_jobs": 1,
-  "data_years": "112-114 ROC",
-  "data_updated": "features from 112-113; label 114",
+  "data_years": "110-114 ROC",
+  "data_updated": "features from 110-113; label 114",
   "sklearn": "1.9.1",
   "lightgbm": "4.7.0"
 }

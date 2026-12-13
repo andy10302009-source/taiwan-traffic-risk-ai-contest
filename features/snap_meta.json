@@ -1,12 +1,12 @@
 {
   "district": "永康區",
-  "n_units": 7102,
+  "n_units": 4585,
   "n_intersections": 1018,
-  "n_segments": 6084,
-  "n_cases": 21843,
-  "n_snapped": 19089,
-  "n_unsnapped_within_or_beyond_30m": 2754,
-  "snap_rate": 0.8739184177997528,
+  "n_segments": 3567,
+  "n_cases": 36187,
+  "n_snapped": 31750,
+  "n_unsnapped_within_or_beyond_30m": 4437,
+  "snap_rate": 0.8773869069002681,
   "snap_m_segment": 30.0,
   "ix_radius_m": 25.0,
   "keep_highway": [
@@ -25,105 +25,105 @@
     "unclassified"
   ],
   "per_unit_case_count_describe": {
-    "count": 3596.0,
-    "mean": 5.308398220244716,
-    "std": 8.080488465759409,
+    "count": 3092.0,
+    "mean": 10.268434670116429,
+    "std": 14.849326276033125,
     "min": 1.0,
-    "25%": 1.0,
-    "50%": 3.0,
-    "75%": 6.0,
-    "max": 153.0
+    "25%": 2.0,
+    "50%": 5.0,
+    "75%": 13.0,
+    "max": 262.0
   },
   "top_units_by_cases": [
     {
       "unit_id": "IX00043",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 153
+      "n": 262
     },
     {
       "unit_id": "IX00009",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 123
-    },
-    {
-      "unit_id": "IX00138",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 83
-    },
-    {
-      "unit_id": "IX00805",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 81
+      "n": 195
     },
     {
       "unit_id": "IX00157",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 78
+      "n": 127
     },
     {
-      "unit_id": "S004991",
-      "unit_type": "segment",
-      "snap_target": "segment",
-      "n": 68
-    },
-    {
-      "unit_id": "IX00265",
+      "unit_id": "IX00138",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 67
+      "n": 116
     },
     {
       "unit_id": "IX00004",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 66
+      "n": 110
     },
     {
-      "unit_id": "IX00841",
+      "unit_id": "IX00805",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 63
-    },
-    {
-      "unit_id": "IX00006",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 60
-    },
-    {
-      "unit_id": "IX00122",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 60
-    },
-    {
-      "unit_id": "IX00729",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 54
+      "n": 107
     },
     {
       "unit_id": "IX00244",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 53
+      "n": 107
+    },
+    {
+      "unit_id": "IX00265",
+      "unit_type": "intersection",
+      "snap_target": "intersection",
+      "n": 107
+    },
+    {
+      "unit_id": "IX00006",
+      "unit_type": "intersection",
+      "snap_target": "intersection",
+      "n": 106
+    },
+    {
+      "unit_id": "S004991",
+      "unit_type": "segment",
+      "snap_target": "segment",
+      "n": 104
+    },
+    {
+      "unit_id": "IX00841",
+      "unit_type": "intersection",
+      "snap_target": "intersection",
+      "n": 103
+    },
+    {
+      "unit_id": "IX00122",
+      "unit_type": "intersection",
+      "snap_target": "intersection",
+      "n": 98
+    },
+    {
+      "unit_id": "IX00729",
+      "unit_type": "intersection",
+      "snap_target": "intersection",
+      "n": 91
+    },
+    {
+      "unit_id": "S003638",
+      "unit_type": "segment",
+      "snap_target": "segment",
+      "n": 90
     },
     {
       "unit_id": "IX00148",
       "unit_type": "intersection",
       "snap_target": "intersection",
-      "n": 52
-    },
-    {
-      "unit_id": "IX00069",
-      "unit_type": "intersection",
-      "snap_target": "intersection",
-      "n": 52
+      "n": 85
     }
   ],
   "note": "先路口25m，其餘路段30m；未吸附件數含超出距離者。"
