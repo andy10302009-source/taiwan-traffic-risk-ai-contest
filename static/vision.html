@@ -4,17 +4,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>③ 影像風險與通報｜台灣交通路口風險與改善排序系統</title>
-  <link rel="stylesheet" href="/static/css/style.css?v=tourbtn1" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+  (function () {
+    var m = (location.pathname || "").match(/^(\/III_Demo\/Andy\/traffic)(?=\/|$)/);
+    window.APP_BASE = m ? m[1] : "";
+    document.write('<base href="' + (window.APP_BASE ? window.APP_BASE + "/" : "/") + '">');
+  })();
+  </script>
+  <link rel="stylesheet" href="static/css/style.css?v=subpathFix1" />
+  <script src="static/js/base.js?v=subpathFix1"></script>
+  <script defer src="static/vendor/chart.umd.min.js?v=subpathFix1"></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <div class="page-nav">
         <div class="nav-label">主版面</div>
-        <a href="/">① 事故與建設分析（主）</a>
-        <a href="/traffic">② 車流模擬與回測（延伸）</a>
-        <a class="active" href="/vision">③ 影像風險與通報（延伸）</a>
+        <a href="./">① 事故與建設分析（主）</a>
+        <a href="traffic">② 車流模擬與回測（延伸）</a>
+        <a class="active" href="vision">③ 影像風險與通報（延伸）</a>
       </div>
       <hr class="sep" />
 
@@ -25,26 +33,39 @@
             <summary>這頁在做什麼</summary>
             <ul class="muted algo-md">
               <li>把「路口畫面」變成可讀的<strong>事故風險等級</strong>（高／中／低）。</li>
-              <li>三種來源：YouTube 示範、本地模擬片、上傳圖／短影片。</li>
+              <li>來源：YouTube 示範、本地模擬、上傳／影片連結即時分析。</li>
+              <li>上傳模式會<strong>畫框＋HUD＋行駛線</strong>，並回報示意原因／建設缺口／對讀①改善。</li>
               <li>可寫入<strong>模擬通報</strong>（alerts/log.json），<b>不是真的 110／CCTV</b>。</li>
               <li>主預測仍在版面①（NB＋EB）；本頁是延伸應用 demo。</li>
+            </ul>
+          </details>
+          <details open>
+            <summary>畫什麼／寫什麼</summary>
+            <ul class="muted algo-md">
+              <li><b>車輛／行人</b>：框＋中文類別＋#track_id＋信心（行人／汽機車／公車／卡車／腳踏車）</li>
+              <li><b>指標 HUD</b>：L等級 S分數 P行人 C汽車 M機車 V載具 X衝突</li>
+              <li><b>衝突</b>：粗紅框「衝突／事故」</li>
+              <li><b>行駛線</b>：跨影格軌跡＋箭頭；另產總軌跡圖（短片較清楚）</li>
+              <li><b>事故原因</b>：示意標籤（人車衝突、車－車交織、機車動線等）</li>
+              <li><b>建設不足？</b>：可能相關／偏低＋說明（影像不能證明「就是建設不足」）</li>
+              <li><b>如何改</b>：自動對讀①高風險／漏網路段改善建議</li>
             </ul>
           </details>
           <details open>
             <summary>偵測技術（YOLO）</summary>
             <ul class="muted algo-md">
               <li>模型：<b>YOLOv8n</b>（輕量物件偵測）。</li>
-              <li>框選類別：<b>行人</b>、<b>汽車</b>、<b>機車</b>（上傳也可含公車等）。</li>
-              <li>衝突／事故框：人與車／機 IoU 過高或中心距過近 → 粗紅框標「事故／衝突」。</li>
-              <li>輸出：標註圖＋人數／車數／衝突數＋代理分數。</li>
+              <li>類別：行人、汽車、機車、公車、卡車、腳踏車。</li>
+              <li>追蹤：跨影格簡易 IoU → track_id 與行駛線（非完整 ByteTrack）。</li>
+              <li>衝突框：人－載具近距／IoU，或載具彼此近距 → 粗紅框。</li>
             </ul>
           </details>
           <details>
             <summary>風險分數怎麼算</summary>
             <ul class="muted algo-md">
-              <li>每人／車／機框 <b>+1</b></li>
-              <li>每次人車衝突 <b>+3</b></li>
-              <li>機車≥3 → +2；人≥3 且車機≥2 → +2</li>
+              <li>每個偵測框 <b>+1</b></li>
+              <li>每次人－載具衝突 <b>+3</b>；載具彼此近距 <b>+2</b></li>
+              <li>機車≥3 → +2；人≥3 且載具≥2 → +2</li>
               <li>映射：&lt;4 低｜4–8 中｜≥9 高</li>
               <li>完整規則見右側「風險規則（可重現）」</li>
             </ul>
@@ -83,13 +104,13 @@
               <li>值勤備查：模擬通報時間軸，演示「發現→分級→通報」。</li>
             </ul>
           </details>
-          <details>
+          <details open>
             <summary>誠信與限制</summary>
             <ul class="muted algo-md">
-              <li>非真實事故判定；代理規則可重現，但非司法鑑定。</li>
+              <li>原因／建設缺口／如何改＝<b>代理推論</b>，不是鑑定或司法結論。</li>
               <li>非主模型：不能取代版面① 的 NB＋EB 排序。</li>
               <li>不連真實監視器／不真報案；演示用。</li>
-              <li>夜間、遮擋、解析度低時 YOLO 可能漏檢。</li>
+              <li>單張靜圖軌跡很短；夜間／遮擋／低解析度可能漏檢。</li>
             </ul>
           </details>
         </div>
@@ -102,15 +123,52 @@
     <main class="main">
       <div>
         <h1 class="st-title">台灣交通路口風險與改善排序系統</h1>
-        <p class="st-caption" id="brandSub">台南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
+        <p class="st-caption" id="brandSub">臺南市永康區｜特徵年：112–113（①不含答案年）｜①主作品 NB＋EB｜回測見②</p>
       </div>
       <div>
         <h2 class="st-header">③ 影像風險與通報（延伸應用）</h2>
-        <p class="st-caption">永康區｜影片模擬監視＋YOLO 人／車／機＋事故風險等級｜非真實 110</p>
+        <p class="st-caption" id="page3Scope">目前分析範圍｜YOLO 框／HUD／行駛線＋示意原因與①改善｜非真實 CCTV／110｜對讀①≠影片路口</p>
       </div>
       <div class="warn-box">
-        本頁為延伸 demo：影片為街景＋偵測框模擬；風險等級為代理規則，不是主模型。主預測請看版面 ① NB＋EB。
+        本頁為延伸 demo：YouTube／裁切／上傳分析皆為示意，不是目前縣市真實監視器。上傳模式可畫車輛與指標、行駛線，並回報示意事故原因、建設不足是否可能相關、對讀①如何改——皆為代理推論，非鑑定／司法結論。主預測請看① NB＋EB。
       </div>
+
+      <section class="panel" id="overlayLegendPanel">
+        <div class="panel-head">
+          <div class="eyebrow">Overlay</div>
+          <h2>YOLO 畫圖與回報一覽</h2>
+          <p class="desc">YouTube／本地／上傳三種來源都會產出軌跡與下方「事故分析與建設」</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="overlayLegendTable">
+            <thead>
+              <tr><th>項目</th><th>畫／寫什麼</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>車輛／行人</td><td>框＋中文類別＋#track_id＋信心分數（行人／汽機車／公車／卡車／腳踏車）</td></tr>
+              <tr><td>指標</td><td>畫面上 HUD：L等級 S分數 P行人 C汽車 M機車 V載具 X衝突</td></tr>
+              <tr><td>衝突</td><td>粗紅框「衝突／事故」</td></tr>
+              <tr><td>行駛線</td><td>影片＝跨影格軌跡＋箭頭；靜圖＝方向箭頭＋衝突紅連線；另產總軌跡圖</td></tr>
+              <tr><td>事故原因</td><td>下方「事故分析與建設」示意標籤（人車衝突、車－車交織等）</td></tr>
+              <tr><td>建設不足？</td><td>下方寫出可能相關／偏低＋說明（影像不能證明「就是建設不足」）</td></tr>
+              <tr><td>如何改</td><td>下方對讀①高風險／漏網路段改善（例：西勢路→機車待轉區／左轉動線）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin-top:0.45rem">原因與建設缺口是代理推論，不是鑑定或司法結論。</p>
+      </section>
+
+      <section class="panel rule-story" id="ruleStoryPanel">
+        <h3>一條規則 → 通報文案（可講故事）</h3>
+        <p class="muted" style="margin:0">可重現代理規則：衝突與近距加分決定等級，再套成通報稿；上傳分析另附原因／①改善摘錄。</p>
+        <div class="rule-flow">
+          <div>① <b>規則</b>：人－載具衝突 <code>+3</code>、載具近距 <code>+2</code>；分數 ≥9 →「高」</div>
+          <div>② <b>觸發</b>：播到事故當下、上傳分析峰值，或按手動通報</div>
+          <div>③ <b>文案</b>：自動填入「模擬通報稿」（只寫 log，非真 110）</div>
+        </div>
+        <button class="btn secondary" id="btnFillAlertCopy" type="button" style="width:auto">依目前等級產生通報文案</button>
+        <pre class="alert-copy-box" id="alertCopyBox">（選擇示範等級或播放事故後，這裡會出現可口述的通報稿）</pre>
+      </section>
 
       <section class="panel">
         <div class="panel-head">
@@ -120,7 +178,42 @@
         <div class="tab-bar" role="tablist">
           <button type="button" class="tab active" data-mode="yt">YouTube 線上示範</button>
           <button type="button" class="tab" data-mode="local">播放本地模擬影片</button>
-          <button type="button" class="tab" data-mode="upload">上傳畫面／短影片分析</button>
+          <button type="button" class="tab" data-mode="upload">上傳／單圖／連結分析</button>
+          <button type="button" class="tab" data-mode="public">公開直播監視</button>
+          <button type="button" class="tab" data-mode="cam">Webcam 即時</button>
+        </div>
+      </section>
+
+      <section class="panel stack" id="liveControlPanel">
+        <div class="panel-head">
+          <div class="eyebrow">Live YOLO</div>
+          <h2>即時事故分析（約 4 FPS）</h2>
+          <p class="desc">持續標所有車＋軌跡；衝突亮紅並記 log，下方報告更新，不暫停播放</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+          <button class="btn" id="btnLiveStart" type="button">開始即時分析</button>
+          <button class="btn secondary" id="btnLiveStop" type="button" disabled>停止</button>
+          <span class="chip" id="liveFpsChip">FPS —</span>
+          <span class="chip" id="liveConflictChip">衝突事件 0</span>
+          <span class="muted" id="liveStatusMsg">選擇來源後按開始（瀏覽器畫框）</span>
+        </div>
+        <div class="duo" style="margin-top:0.65rem;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0.75rem;align-items:start">
+          <div>
+            <div class="muted" style="margin-bottom:0.35rem">即時畫面＋overlay</div>
+            <div id="liveStage" style="position:relative;background:#111;border-radius:10px;border:1px solid var(--line);aspect-ratio:16/9;overflow:hidden">
+              <video id="liveVideo" playsinline muted style="width:100%;height:100%;object-fit:contain;display:none;background:#111"></video>
+              <canvas id="liveCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+            </div>
+          </div>
+          <div>
+            <label class="field">RTSP／本機模擬（安全：本機／區網或 /media/*.mp4）
+              <input id="rtsp" type="text" placeholder="/media/clip_accident.mp4 或 rtsp://192.168.…" value="/media/clip_accident.mp4" />
+            </label>
+            <p class="muted">Webcam 僅 localhost／HTTPS 可用。RTSP 有連線上限與閒置自動停止；無真機請用本機 mp4 模擬。</p>
+            <div id="liveConflictLog" class="detail-body" style="max-height:220px;overflow:auto;margin-top:0.5rem">
+              <p class="muted">衝突 log 會顯示於此（同組車數秒內只記一次）</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -133,10 +226,6 @@
           <summary>對讀主系統事故風險（路段卡）</summary>
           <div id="linkedBox" class="detail-body muted">載入中…</div>
         </details>
-        <label class="field" style="margin-top:0.75rem">RTSP 延伸（示範欄，不連線）
-          <input id="rtsp" type="text" placeholder="rtsp://…（僅寫入通報紀錄示意）" />
-        </label>
-        <p class="muted">不連真實監視器；填了也只會記在 alerts/log.json。</p>
       </section>
 
       <div id="modeYt">
@@ -158,13 +247,16 @@
               <div id="ytCaption" class="yt-caption" aria-live="polite"></div>
             </div>
             <div>
-              <div class="muted" style="margin-bottom:0.35rem">YOLO 影像辨識方框（標註幀／重播）</div>
-              <img id="ytAnnStill" alt="YOLO 標註" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111" />
-              <video id="ytAnnVid" controls playsinline preload="metadata" style="width:100%;margin-top:0.45rem;border-radius:10px;background:#111;border:1px solid var(--line);max-height:220px"></video>
-              <p class="muted" style="margin-top:0.35rem">YouTube 嵌入無法直接畫框；右上為事故幀、右下為標註重播（中等自 YT 第 3 秒起並全程方框）。粗紅框＝事故地點；播到事故會自動通報。</p>
+              <div class="muted" style="margin-bottom:0.35rem">分析完標註片（可播放）＋靜幀對照</div>
+              <video id="ytAnnVid" controls playsinline preload="metadata" style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#111;border:1px solid var(--line)"></video>
+              <img id="ytAnnStill" alt="YOLO 標註" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111;margin-top:0.45rem" />
+              <div class="muted" style="margin:0.45rem 0 0.25rem">未標註原片（給即時分析抽幀）</div>
+              <video id="ytRawVid" controls playsinline preload="metadata" style="width:100%;max-height:160px;border-radius:10px;background:#111;border:1px solid var(--line)"></video>
+              <p class="muted" style="margin-top:0.35rem">右側優先播<strong>分析完標註片</strong>。嵌入 YT 無法擷幀；要即時分析請播未標註原片並按「開始即時分析」。</p>
             </div>
           </div>
           <div id="ytMeta" class="detail-body"></div>
+          <div id="ytTrajBox" style="display:none;margin-top:0.65rem"></div>
           <button class="btn" id="btnAlertYt" type="button">手動模擬通報</button>
           <p class="muted" id="alertMsgYt">播放影片，到達事故時刻即自動模擬通報（只寫 log，非真 110）</p>
         </section>
@@ -174,7 +266,7 @@
         <div class="panel-head">
           <div class="eyebrow">Risk panel</div>
           <h2>事故風險等級</h2>
-          <p class="desc">三種模式共用（YouTube／本地／上傳）</p>
+          <p class="desc">三種來源共用｜指標對齊 HUD：P／C／M／V／X</p>
         </div>
         <div id="riskBadge" class="risk-badge level-mid">
           <div class="rb-k">事故風險等級</div>
@@ -183,7 +275,20 @@
           <div class="rb-h">低 &lt;4　｜　中 4–8　｜　高 ≥9</div>
         </div>
         <div class="metric-row" id="riskMetrics"></div>
+        <p class="muted" id="riskHudHint" style="margin:0.35rem 0 0">HUD 對照：L=等級　S=分數　P=行人　C=汽車　M=機車　V=載具　X=衝突</p>
         <p class="info-box" id="riskAdvice">建議加強留意；可模擬通報警局備查。</p>
+      </section>
+
+      <section class="panel stack" id="sharedAnalysisPanel">
+        <div class="panel-head">
+          <div class="eyebrow">All sources</div>
+          <h2>車輛軌跡 → 車禍分析與建設問題</h2>
+          <p class="desc" id="sharedAnalysisHint">依軌跡交會／接近／轉向推導原因與設施缺口；三種來源切換後更新</p>
+        </div>
+        <div id="sharedTrajBox" style="margin-bottom:0.65rem"></div>
+        <div id="sharedAnalysisBody" class="detail-body">
+          <p class="muted">載入目前來源的軌跡與分析…</p>
+        </div>
       </section>
 
       <div id="modeLocal" class="hidden">
@@ -196,7 +301,11 @@
           <div class="info-box" id="clipsNote">載入裁切資訊…</div>
           <div class="detail-body" id="riskReportBox" style="margin-top:0.5rem"></div>
           <div class="duo" id="clipCards" style="margin-top:0.75rem;grid-template-columns:repeat(3,minmax(0,1fr))"></div>
-          <p class="muted" style="margin-top:0.5rem">圖例：綠＝行人｜藍＝汽車｜橙＝機車｜粗紅＝事故地點（僅事故當下）</p>
+          <p class="muted" style="margin-top:0.5rem">圖例：綠＝行人｜紅／藍＝汽車｜橙＝機車｜紫／黃＝公車／腳踏車｜粗紅＝衝突／事故｜彩色線＝行駛軌跡</p>
+          <div id="localTrajBox" style="display:none;margin-top:0.65rem"></div>
+          <div id="localBeforeAfterBox" style="margin-top:0.65rem">
+            <p class="muted">載入事故前／後軌跡對比中…（首次較久）</p>
+          </div>
           <button class="btn" id="btnAlertClip" type="button">依「事故中」最高風險模擬通報</button>
           <p class="muted" id="alertMsgClip">只寫 alerts/log.json，非真 110</p>
         </section>
@@ -214,7 +323,7 @@
               </div>
               <div>
                 <div class="muted" style="margin-bottom:0.35rem">標註重播（與嚴重級相同）</div>
-                <video id="localVid" controls playsinline style="width:100%;border-radius:10px;background:#111;border:1px solid var(--line)" src="/media-yolo/yt_sev_high_ann.mp4"></video>
+                <video id="localVid" controls playsinline style="width:100%;border-radius:10px;background:#111;border:1px solid var(--line)" src="media-yolo/yt_sev_high_ann.mp4"></video>
               </div>
             </div>
             <label class="field">時間軸影格
@@ -243,18 +352,98 @@
       <div id="modeUpload" class="hidden">
         <section class="panel stack">
           <div class="panel-head">
-            <div class="eyebrow">Upload</div>
-            <h2>上傳畫面／短影片＋YOLO</h2>
-            <p class="desc">人／車／機偵測＋代理風險分數（延伸，非主模型）</p>
+            <div class="eyebrow">Analyze</div>
+            <h2>上傳／單圖／影片連結分析</h2>
+            <p class="desc">單張圖或短影片皆可；畫框／HUD／行駛線，並寫出示意原因與①改善對讀</p>
           </div>
-          <input type="file" id="uploadFile" accept="image/*,video/*" />
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
-            <button class="btn" id="btnAnalyze" type="button">開始分析</button>
+          <div class="info-box" style="margin:0">
+            三種入口：①本機<strong>單圖</strong>／短影片　②影片連結（YouTube 需外網＋ffmpeg）　③圖片網址。圖與影片都會畫軌跡（影片＝跨影格；靜圖＝方向箭頭＋衝突連線）。分析結果圖會顯示在下方，並可搭配即時分析播放區。
+          </div>
+          <label class="field">地點註記（選填，會寫進通報稿）
+            <input id="analyzePlace" type="text" placeholder="例：示範路口／評審現場上傳" />
+          </label>
+          <div class="duo" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.75rem;align-items:start">
+            <div class="stack">
+              <div class="muted"><b>A. 上傳本機檔</b></div>
+              <input type="file" id="uploadFile" accept="image/*,video/*" />
+              <button class="btn" id="btnAnalyze" type="button">分析上傳檔</button>
+            </div>
+            <div class="stack">
+              <div class="muted"><b>B. 影片／圖片網址</b></div>
+              <input id="analyzeUrl" type="url" placeholder="https://www.youtube.com/watch?v=… 或 https://…/shot.jpg" />
+              <label class="field" style="margin:0">YouTube 抓取秒數
+                <input id="analyzeMaxSec" type="number" min="8" max="90" value="35" />
+              </label>
+              <button class="btn" id="btnAnalyzeUrl" type="button">分析連結</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-top:0.35rem">
+            <button class="btn secondary" id="btnFillUploadCopy" type="button" disabled>填入通報文案</button>
             <button class="btn secondary" id="btnAlertUpload" type="button" disabled>依分析結果模擬通報</button>
           </div>
-          <p class="muted" id="uploadMsg">請選擇圖檔或短影片。</p>
+          <p class="muted" id="uploadMsg">請選擇檔案，或貼上 YouTube／圖片網址後按分析。</p>
           <p class="muted" id="alertMsgUpload">只寫 alerts/log.json，非真報案／110</p>
-          <div id="uploadResult" class="detail-grid"></div>
+          <div id="uploadSummary" class="detail-body" style="display:none"></div>
+          <pre class="alert-copy-box" id="uploadAlertDraft" style="display:none;margin-top:0.5rem"></pre>
+          <div id="uploadTrajBox" style="display:none;margin-top:0.75rem"></div>
+          <div id="uploadResult" class="detail-grid" style="margin-top:0.75rem"></div>
+          <div style="margin-top:0.75rem">
+            <div class="muted" style="margin-bottom:0.35rem">上傳片即時播放（可搭配上方「開始即時分析」）</div>
+            <video id="uploadLiveVid" controls playsinline style="width:100%;max-height:280px;border-radius:10px;background:#111;border:1px solid var(--line)"></video>
+          </div>
+          <section id="uploadAnalysisPanel" class="panel stack" style="display:none;margin-top:0.85rem">
+            <div class="panel-head">
+              <div class="eyebrow">Report</div>
+              <h2>車輛軌跡 → 車禍分析與建設</h2>
+              <p class="desc">軌跡交會／接近／轉向｜對讀①｜非鑑定／司法結論</p>
+            </div>
+            <div id="uploadAnalysisBody" class="detail-body"></div>
+          </section>
+        </section>
+      </div>
+
+      <div id="modePublic" class="hidden">
+        <section class="panel stack">
+          <div class="panel-head">
+            <div class="eyebrow">Public CCTV</div>
+            <h2>公開直播監視入口</h2>
+            <p class="desc">YouTube 公開路口拼貼直播 → 伺服器抽幀 YOLO；可長時監看無預警通報</p>
+          </div>
+          <div class="info-box" style="margin:0">
+            入口為公開再播／拼貼畫面（非官方 RTSP）。選一條後可「即時分析」或「長時監看」：後者在衝突／分數突升時寫入模擬通報並附原因分析（非真 110）。
+          </div>
+          <div id="publicLiveList" class="detail-body" style="margin-top:0.5rem">載入公開直播清單…</div>
+          <label class="field">或手動貼 YouTube 直播連結／video id
+            <input id="publicYtInput" type="text" placeholder="https://www.youtube.com/watch?v=… 或 video_id" />
+          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+            <button class="btn" id="btnPublicLive" type="button">開始即時分析</button>
+            <button class="btn secondary" id="btnPublicWatch" type="button">長時監看＋意外通報</button>
+            <button class="btn secondary" id="btnPublicStop" type="button">停止</button>
+          </div>
+          <p class="muted" id="publicLiveMsg">選入口後按開始；分析畫面在上方「即時 overlay」。</p>
+          <div class="duo" style="margin-top:0.65rem;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0.75rem">
+            <div>
+              <div class="muted" style="margin-bottom:0.35rem">直播預覽（嵌入，僅觀看）</div>
+              <div id="publicYtEmbed" style="aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden;border:1px solid var(--line)"></div>
+            </div>
+            <div>
+              <div class="muted" style="margin-bottom:0.35rem">監看狀態／最近自動通報</div>
+              <div id="publicWatchStatus" class="detail-body">尚未開始</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="modeCam" class="hidden">
+        <section class="panel stack">
+          <div class="panel-head">
+            <div class="eyebrow">Webcam</div>
+            <h2>本機鏡頭即時</h2>
+            <p class="desc">需 localhost 或 HTTPS；遠端 HTTP 無法開鏡頭</p>
+          </div>
+          <div class="info-box">按上方「開始即時分析」會請求相機權限。若要<strong>本機 mp4 模擬 RTSP</strong>：在 RTSP 欄填 <code>/media/clip_accident.mp4</code> 後按開始（不開鏡頭）。代理規則示意，非真監視／110。</div>
+          <p class="muted" id="camHint">尚未啟動。Webcam 僅 localhost／HTTPS；否則請用本地／上傳或 mp4 模擬 RTSP。</p>
         </section>
       </div>
 
@@ -274,14 +463,13 @@
           </table>
         </div>
       </section>
+      <p class="footer-note">非真實 RTSP／110｜主作品在版面①</p>
     </main>
   </div>
 
-  <p class="footer-note">非真實 RTSP／110｜主作品在版面①</p>
-
-  <script src="/static/js/api.js?v=vision-mid14"></script>
-  <script src="/static/js/p3.js?v=vision-mid14"></script>
-  <script src="/static/js/agent.js?v=tour123"></script>
+  <script src="static/js/api.js?v=yoloLive1"></script>
+  <script src="static/js/p3.js?v=yoloLive1"></script>
+  <script src="static/js/agent.js?v=yoloLive1"></script>
 </body>
 </html>
 

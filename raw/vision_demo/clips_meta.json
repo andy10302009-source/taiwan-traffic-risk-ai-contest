@@ -126,6 +126,8 @@
       "key": "sev_high",
       "video_id": "rWdVBVlCPV8",
       "accident_sec": 25.0,
+      "pad_before": 6.0,
+      "accident_rel_sec": 6.0,
       "annotated_image": "/media-yolo/yt_sev_high_still.jpg",
       "annotated_video": "/media-yolo/yt_sev_high_ann.mp4",
       "peak": {
@@ -150,9 +152,7 @@
       "key": "sev_mid",
       "video_id": "eL5HK4Vzhuk",
       "accident_sec": 4.0,
-      "clip_start_sec": 3.0,
       "pad_before": 1.0,
-      "mark_window": 2.5,
       "accident_rel_sec": 1.0,
       "annotated_image": "/media-yolo/yt_sev_mid_still.jpg",
       "annotated_video": "/media-yolo/yt_sev_mid_ann.mp4",
@@ -178,6 +178,8 @@
       "key": "sev_low",
       "video_id": "aXnCRkBFiBs",
       "accident_sec": 6.0,
+      "pad_before": 6.0,
+      "accident_rel_sec": 6.0,
       "annotated_image": "/media-yolo/yt_sev_low_still.jpg",
       "annotated_video": "/media-yolo/yt_sev_low_ann.mp4",
       "peak": {
@@ -199,5 +201,5 @@
       }
     }
   },
-  "still_bust": "1796030157"
+  "still_bust": "1797174249"
 }
